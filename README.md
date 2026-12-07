@@ -445,15 +445,15 @@ To run a list of scenarios, build the testbench once, then run the list without 
 
 ```bash
 make sim_basic                   # build and elaboration (TESTS_LIST empty)
-fusesoc --cores-root . run --build-root build --no-export --run --target sim_basic asylum:communication:SPI:2.2.0 --TESTS_LIST=quad,status,quad
+fusesoc --cores-root . run --build-root build --no-export --run --target sim_basic asylum:communication:SPI:3.0.0 --TESTS_LIST=quad,status,quad
 make sim_s25fl512s
-fusesoc --cores-root . run --build-root build --no-export --run --target sim_s25fl512s asylum:communication:SPI:2.2.0 --TESTS_LIST=quad_read,read
+fusesoc --cores-root . run --build-root build --no-export --run --target sim_s25fl512s asylum:communication:SPI:3.0.0 --TESTS_LIST=quad_read,read
 ```
 
 or in the build directory of the target. `EXTRA_OPTIONS` replaces every generic set by the target: repeat the generics of the configuration, else their default values apply (`MODEL=m25p40`):
 
 ```bash
-cd build/asylum_communication_SPI_2.2.0/sim_s25fl512s-ghdl
+cd build/asylum_communication_SPI_3.0.0/sim_s25fl512s-ghdl
 make run EXTRA_OPTIONS="-gTESTS_LIST=quad_read,read -gMODEL=s25fl512s"
 ```
 

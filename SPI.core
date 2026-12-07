@@ -27,9 +27,13 @@ CAPI=2:
 # 2026-10-27  2.1.0    mrosiere Update after review
 # 2026-11-16  2.2.0    mrosiere spi_enable = 0 drives CS# / SCLK and flushes the FIFOs,
 #                               RX_LATE_SAMPLE (input registers, late RX sampling)
+# 2026-12-07  3.0.0    mrosiere DEPTH_CMD / DEPTH_TX / DEPTH_RX : positive, default 1
+#                               (was natural, default 0 : no more depth 0),
+#                               generics DEPTH_* of tb_SPI basic, targets
+#                               sim_depth1_<test>
 #-----------------------------------------------------------------------------
 
-name        : asylum:communication:SPI:2.2.0
+name        : asylum:communication:SPI:3.0.0
 description : SPI Module
 
 #=========================================

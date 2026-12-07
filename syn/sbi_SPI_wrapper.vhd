@@ -14,6 +14,13 @@
 --   This avoids width mismatches between the generic SBI record type and the
 --   SPI-specific address/data widths used in the CSR block.
 -------------------------------------------------------------------------------
+-- Revisions  :
+-- Date        Version  Author   Description
+-- 2026-10-13  1.0      mrosiere Created
+-- 2026-12-07  1.1      mrosiere DEPTH_CMD / DEPTH_TX / DEPTH_RX : positive,
+--                               default 1 (was 8 : syn_default and
+--                               lint_ghdl_synth_default now at depth 1)
+-------------------------------------------------------------------------------
 
 library ieee;
 use     ieee.std_logic_1164.all;
@@ -28,9 +35,9 @@ entity sbi_SPI_wrapper is
     NAME                  : string  := "";
     USER_DEFINE_PRESCALER : boolean := true;
     PRESCALER_RATIO       : std_logic_vector(8-1 downto 0) := (others => '0');
-    DEPTH_CMD             : natural := 8;
-    DEPTH_TX              : natural := 8;
-    DEPTH_RX              : natural := 8;
+    DEPTH_CMD             : positive := 1; -- minimum 1
+    DEPTH_TX              : positive := 1; -- minimum 1
+    DEPTH_RX              : positive := 1; -- minimum 1
     HANDLE_HOLD_WP        : boolean := false;
     RX_LATE_SAMPLE        : boolean := false;
     FILENAME_CMD          : string  := "dump_spi_cmd.txt";

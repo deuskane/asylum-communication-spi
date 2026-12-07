@@ -17,12 +17,12 @@ component sbi_SPI is
     NAME                  : string  := "";
     USER_DEFINE_PRESCALER : boolean;                        -- Parameters to use the enable the User define Prescaler
     PRESCALER_RATIO       : std_logic_vector(8-1 downto 0); -- Default value for prescaler ratio
-    DEPTH_CMD             : natural := 0;
-    DEPTH_TX              : natural := 0;
-    DEPTH_RX              : natural := 0;
-    RX_LATE_SAMPLE        : boolean := false;
+    DEPTH_CMD             : positive := 1;  -- Command FIFO depth (minimum 1)
+    DEPTH_TX              : positive := 1;  -- TX FIFO depth (minimum 1)
+    DEPTH_RX              : positive := 1;  -- RX FIFO depth (minimum 1)
+    RX_LATE_SAMPLE        : boolean := false;   -- true : io_i registered and sampled half a SCLK period later
     HANDLE_HOLD_WP        : boolean := false;
-    CS_HIGH_MIN_CYCLES    : natural := 0;
+    CS_HIGH_MIN_CYCLES    : natural := 0;   -- Min clk_i cycles with CS# high between 2 transactions (tSHSL)
 
     FILENAME_CMD          : string  := "dump_spi_cmd.txt";
     FILENAME_TX           : string  := "dump_spi_tx.txt";

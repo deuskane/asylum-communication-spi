@@ -70,7 +70,7 @@ The protocol engine, `spi_master`, has AXI-Stream-like valid/ready interfaces an
 - Single, dual, quad and octal data lanes, selected per command
 - SCLK prescaler: `f_sclk = f_clk / (2 x (ratio + 1))`, fixed or software-writable
 - Command FIFO: up to 4 bytes per command, or 64 bytes with a `KEEP` command; CS# kept low between commands to build a flash transaction (opcode, address, dummy, data)
-- Configurable FIFO depths (0 = no storage, the CPU writes straight into the SPI master)
+- Configurable FIFO depths (minimum 1, default 1)
 - Status register: FIFO empty / full flags and busy
 - Optional WP# / HOLD# handling for quad flashes, minimum CS# high time (flash tSHSL)
 - Optional late RX sampling with input registers for slow pads or fast SCLK
@@ -193,9 +193,9 @@ Generics of `sbi_SPI`:
 | `NAME` | string | `""` | Instance name, visible in `sbi_tgt_o.info` |
 | `USER_DEFINE_PRESCALER` | boolean | *(none)* | `true`: the `prescaler` register is software-writable; `false`: the ratio is fixed to `PRESCALER_RATIO` |
 | `PRESCALER_RATIO` | std_logic_vector(7 downto 0) | *(none)* | Reset (or fixed) value of the prescaler ratio |
-| `DEPTH_CMD` | natural | `0` | Depth of the command FIFO (0 = no FIFO) |
-| `DEPTH_TX` | natural | `0` | Depth of the TX FIFO (0 = no FIFO) |
-| `DEPTH_RX` | natural | `0` | Depth of the RX FIFO (0 = no FIFO) |
+| `DEPTH_CMD` | positive | `1` | Depth of the command FIFO, minimum 1 |
+| `DEPTH_TX` | positive | `1` | Depth of the TX FIFO, minimum 1 |
+| `DEPTH_RX` | positive | `1` | Depth of the RX FIFO, minimum 1 |
 | `HANDLE_HOLD_WP` | boolean | `false` | `true`: `io(2)` (WP#) and `io(3)` (HOLD#) are driven high (inactive) except when a quad or octal command uses them as data lanes |
 | `CS_HIGH_MIN_CYCLES` | natural | `0` | Minimum number of `clk_i` cycles with CS# high between two transactions (flash tSHSL), e.g. 5 for 100 ns at 50 MHz. CS# always stays high at least one SCLK period |
 | `RX_LATE_SAMPLE` | boolean | `false` | `true`: `io_i` goes through input registers and is sampled one SCLK period after the sample edge, see [Timing](#timing) |
@@ -209,13 +209,13 @@ Figures of the `syn_*` targets (`make nonreg_syn`, see [Targets](#targets)): [sy
 
 | Configuration | LUT¹ | LUTRAM¹ | FF¹ | CARRY4¹ | MUXF7/F8¹ | BRAM¹ | DSP¹ | Area² (µm²) | kGE³ |
 |---|---|---|---|---|---|---|---|---|---|
-| `syn_default` (FIFOs 8/8/8) | 154 | 24 | 116 | 11 | 22 | 0 | 0 | 12968.69 | 3.455 |
+| `syn_default` (FIFOs 1/1/1) | 145 | 0 | 122 | 5 | 5 | 0 | 0 | 5412.69 | 1.442 |
 | `syn_sim_basic` (FIFOs 4/8/8, prescaler reset 15) | 150 | 24 | 114 | 11 | 17 | 0 | 0 | 11573.60 | 3.083 |
 | `syn_sim_models` (FIFOs 4/4/4, prescaler reset 15) | 149 | 24 | 110 | 11 | 8 | 0 | 0 | 8810.95 | 2.347 |
-| `syn_fixed_prescaler` (FIFOs 8/8/8, prescaler fixed to 15) | 154 | 24 | 108 | 11 | 23 | 0 | 0 | 12594.58 | 3.355 |
-| `syn_rx_late_sample` (FIFOs 8/8/8, `RX_LATE_SAMPLE`) | 161 | 24 | 127 | 11 | 31 | 0 | 0 | 13188.90 | 3.514 |
+| `syn_fixed_prescaler` (FIFOs 1/1/1, prescaler fixed to 15) | 142 | 0 | 114 | 5 | 8 | 0 | 0 | 5048.59 | 1.345 |
+| `syn_rx_late_sample` (FIFOs 1/1/1, `RX_LATE_SAMPLE`) | 144 | 0 | 133 | 5 | 9 | 0 | 0 | 5650.42 | 1.505 |
 
-¹ Xilinx Artix-7 (LUT6), Yosys 0.33 `synth_xilinx -flatten -noiopad -noclkbuf`, before place and route: every cell of the netlist is counted, Vivado may differ. Identical cells are merged as a vendor tool does (`opt_merge -share_all`): the inverters of an active-low reset net become one; every remaining cell is counted, an `INV` as a `LUT1`. The FIFO storage is in LUTRAM (`RAM32M`), not in BRAM.
+¹ Xilinx Artix-7 (LUT6), Yosys 0.33 `synth_xilinx -flatten -noiopad -noclkbuf`, before place and route: every cell of the netlist is counted, Vivado may differ. Identical cells are merged as a vendor tool does (`opt_merge -share_all`): the inverters of an active-low reset net become one; every remaining cell is counted, an `INV` as a `LUT1`. The FIFO storage is in LUTRAM (`RAM32M`), not in BRAM; a FIFO of depth 1 is a register.
 
 ² SkyWater sky130 `sky130_fd_sc_hd`, typical corner (tt, 25 °C, 1.80 V), Yosys 0.33 `synth` + `dfflibmap` + `abc -liberty`: standard-cell area only, no timing constraint, no buffering, clock tree or placement; the FIFO storage becomes flip-flops (no SRAM macro).
 
@@ -302,7 +302,7 @@ Four 8-bit registers (2 address bits): `data` (0x0), `cmd` (0x1, write) / `statu
 
 ### Transfers
 
-1. Write the commands to `cmd` and the bytes to send to `data`, in any order.
+1. Write a command to `cmd`, then the bytes it sends to `data`. Writing ahead is fine within the FIFOs: never more than `DEPTH_TX` bytes ahead of their command, nor more than `DEPTH_CMD + 1` commands ahead of their bytes (the SPI master holds one command while it waits for its bytes), else the write blocks the bus for ever.
 2. Read the received bytes from `data`.
 3. Before changing `cfg` or `prescaler`, wait for `status.busy = 0` (all commands done, CS# released).
 
@@ -311,8 +311,7 @@ Four 8-bit registers (2 address bits): `data` (0x0), `cmd` (0x1, write) / `statu
 `data` and `cmd` are blocking: a read of an empty RX FIFO or a write to a full FIFO holds the bus (and the CPU) until the SPI master moves. `status` is never blocking:
 
 - read `data` only when `status.rx_empty = 0`;
-- with FIFOs (`DEPTH_* > 0`), write `data` when `status.tx_full = 0` and `cmd` when `status.cmd_full = 0`;
-- with a depth of 0, `tx_full` / `cmd_full` read 1 outside the handshake: the write simply completes when the master takes the byte or the command;
+- write `data` when `status.tx_full = 0` and `cmd` when `status.cmd_full = 0`;
 - the master stops on a full RX FIFO: for a long full-duplex command, interleave the writes of `data` and the reads of `data` instead of writing all the TX bytes first (the bus blocks once the command is longer than `DEPTH_TX + DEPTH_RX + 2` bytes).
 
 ### Example: read the JEDEC ID of a SPI flash

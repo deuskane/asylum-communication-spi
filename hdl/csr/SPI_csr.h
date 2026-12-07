@@ -181,7 +181,7 @@
 #define SPI_STATUS_TX_EMPTY_MASK 1
 
 // Field       : status.tx_full
-// Description : 1 : TX FIFO (data write) is full, a write to data waits until the SPI master pops a byte (always 1 with DEPTH_TX=0 outside the master handshake)
+// Description : 1 : TX FIFO (data write) is full, a write to data waits until the SPI master pops a byte
 // Range       : [1]
 #define SPI_STATUS_TX_FULL      1
 #define SPI_STATUS_TX_FULL_MASK 1
@@ -205,7 +205,7 @@
 #define SPI_STATUS_CMD_EMPTY_MASK 1
 
 // Field       : status.cmd_full
-// Description : 1 : Command FIFO is full, a write to cmd waits until the SPI master pops a command (always 1 with DEPTH_CMD=0 outside the master handshake)
+// Description : 1 : Command FIFO is full, a write to cmd waits until the SPI master pops a command
 // Range       : [5]
 #define SPI_STATUS_CMD_FULL      5
 #define SPI_STATUS_CMD_FULL_MASK 1

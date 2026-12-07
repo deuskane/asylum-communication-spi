@@ -18,6 +18,8 @@
 -- Date        Version  Author  Description
 -- 2025-06-13  0.1      mrosiere Created
 -- 2025-11-22  1.0      mrosiere Use sbi instead pbi
+-- 2026-12-07  1.1      mrosiere DEPTH_CMD / DEPTH_TX / DEPTH_RX : positive,
+--                               default 1 (no more depth 0)
 -------------------------------------------------------------------------------
 
 library IEEE;
@@ -36,9 +38,9 @@ entity sbi_SPI is
     NAME                  : string  := "";
     USER_DEFINE_PRESCALER : boolean;                        -- Parameters to use the enable the User define Prescaler
     PRESCALER_RATIO       : std_logic_vector(8-1 downto 0); -- Default value for prescaler ratio
-    DEPTH_CMD             : natural := 0;
-    DEPTH_TX              : natural := 0;
-    DEPTH_RX              : natural := 0;
+    DEPTH_CMD             : positive := 1;  -- Command FIFO depth (minimum 1)
+    DEPTH_TX              : positive := 1;  -- TX FIFO depth (minimum 1)
+    DEPTH_RX              : positive := 1;  -- RX FIFO depth (minimum 1)
     RX_LATE_SAMPLE        : boolean := false;   -- true : io_i registered and sampled half a SCLK period later
     HANDLE_HOLD_WP        : boolean := false;
     CS_HIGH_MIN_CYCLES    : natural := 0;   -- Min clk_i cycles with CS# high between 2 transactions (tSHSL)

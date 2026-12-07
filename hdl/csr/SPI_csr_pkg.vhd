@@ -172,22 +172,22 @@ package SPI_csr_pkg is
   type SPI_status_sw2hw_t is record
     re        : std_logic; -- Software read
     tx_empty  : std_logic_vector(0 downto 0); -- 1 : TX FIFO (data write) is empty
-    tx_full   : std_logic_vector(0 downto 0); -- 1 : TX FIFO (data write) is full, a write to data waits until the SPI master pops a byte (always 1 with DEPTH_TX=0 outside the master handshake)
+    tx_full   : std_logic_vector(0 downto 0); -- 1 : TX FIFO (data write) is full, a write to data waits until the SPI master pops a byte
     rx_empty  : std_logic_vector(0 downto 0); -- 1 : RX FIFO (data read) is empty, a read of data waits until the SPI master pushes a byte
     rx_full   : std_logic_vector(0 downto 0); -- 1 : RX FIFO (data read) is full, the SPI master waits for a read of data before receiving the next byte
     cmd_empty : std_logic_vector(0 downto 0); -- 1 : Command FIFO is empty
-    cmd_full  : std_logic_vector(0 downto 0); -- 1 : Command FIFO is full, a write to cmd waits until the SPI master pops a command (always 1 with DEPTH_CMD=0 outside the master handshake)
+    cmd_full  : std_logic_vector(0 downto 0); -- 1 : Command FIFO is full, a write to cmd waits until the SPI master pops a command
     busy      : std_logic_vector(0 downto 0); -- 1 : SPI transaction in progress (CS# active or SPI master not idle) or command pending, 0 : all commands are done and CS# is released
   end record SPI_status_sw2hw_t;
 
   type SPI_status_hw2sw_t is record
     we        : std_logic; -- Hardware write
     tx_empty  : std_logic_vector(0 downto 0); -- 1 : TX FIFO (data write) is empty
-    tx_full   : std_logic_vector(0 downto 0); -- 1 : TX FIFO (data write) is full, a write to data waits until the SPI master pops a byte (always 1 with DEPTH_TX=0 outside the master handshake)
+    tx_full   : std_logic_vector(0 downto 0); -- 1 : TX FIFO (data write) is full, a write to data waits until the SPI master pops a byte
     rx_empty  : std_logic_vector(0 downto 0); -- 1 : RX FIFO (data read) is empty, a read of data waits until the SPI master pushes a byte
     rx_full   : std_logic_vector(0 downto 0); -- 1 : RX FIFO (data read) is full, the SPI master waits for a read of data before receiving the next byte
     cmd_empty : std_logic_vector(0 downto 0); -- 1 : Command FIFO is empty
-    cmd_full  : std_logic_vector(0 downto 0); -- 1 : Command FIFO is full, a write to cmd waits until the SPI master pops a command (always 1 with DEPTH_CMD=0 outside the master handshake)
+    cmd_full  : std_logic_vector(0 downto 0); -- 1 : Command FIFO is full, a write to cmd waits until the SPI master pops a command
     busy      : std_logic_vector(0 downto 0); -- 1 : SPI transaction in progress (CS# active or SPI master not idle) or command pending, 0 : all commands are done and CS# is released
   end record SPI_status_hw2sw_t;
 
@@ -218,9 +218,9 @@ package SPI_csr_pkg is
       MODULE_NAME           : string := "" -- Name of the module ("SPI" if empty)
      ;USER_DEFINE_PRESCALER : boolean -- Parameters to use the enable the User define Prescaler
      ;PRESCALER_RATIO       : std_logic_vector(7 downto 0) -- Default value for prescaler ratio
-     ;DEPTH_TX              : natural -- Depth of FIFO TX (SW2HW)
-     ;DEPTH_RX              : natural -- Depth of FIFO RX (HW2SW)
-     ;DEPTH_CMD             : natural -- Depth of FIFO Command (SW2HW)
+     ;DEPTH_TX              : positive -- Depth of FIFO TX (SW2HW), minimum 1
+     ;DEPTH_RX              : positive -- Depth of FIFO RX (HW2SW), minimum 1
+     ;DEPTH_CMD             : positive -- Depth of FIFO Command (SW2HW), minimum 1
     );
     port (
       -- Clock and Reset

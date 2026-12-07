@@ -404,6 +404,102 @@ targets:
       - SLAVE_TV_NS=25
 
   #---------------------------------------
+  # tb_SPI basic with the minimum FIFO depths (DEPTH_CMD = DEPTH_TX =
+  # DEPTH_RX = 1, the default of sbi_SPI) : one sim_depth1_<test> target
+  # per scenario that depends on the FIFO depths (not dual, quad,
+  # loopback : same FIFO handshake as single)
+  #---------------------------------------
+  sim_depth1_reset_values:
+  #---------------------------------------
+    << : *sim_basic
+    description     : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM), FIFO depths 1 - reset values, pads driven by the master in reset
+    parameters      :
+      - TESTS_LIST=reset_values
+      - RX_LATE_SAMPLE=false
+      - SLAVE_TV_NS=0
+      - DEPTH_CMD=1
+      - DEPTH_TX=1
+      - DEPTH_RX=1
+
+  #---------------------------------------
+  sim_depth1_single:
+  #---------------------------------------
+    << : *sim_basic
+    description     : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM), FIFO depths 1 - single full duplex 1 and 4 bytes in the 4 modes, TX writes and RX reads alternate
+    parameters      :
+      - TESTS_LIST=single
+      - RX_LATE_SAMPLE=false
+      - SLAVE_TV_NS=0
+      - DEPTH_CMD=1
+      - DEPTH_TX=1
+      - DEPTH_RX=1
+
+  #---------------------------------------
+  sim_depth1_stop:
+  #---------------------------------------
+    << : *sim_basic
+    description     : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM), FIFO depths 1 - commands without last then STOP in the 4 modes
+    parameters      :
+      - TESTS_LIST=stop
+      - RX_LATE_SAMPLE=false
+      - SLAVE_TV_NS=0
+      - DEPTH_CMD=1
+      - DEPTH_TX=1
+      - DEPTH_RX=1
+
+  #---------------------------------------
+  sim_depth1_cs_high:
+  #---------------------------------------
+    << : *sim_basic
+    description     : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM), FIFO depths 1 - back to back transactions, each TX byte written before its command, CS# high time, in the 4 modes
+    parameters      :
+      - TESTS_LIST=cs_high
+      - RX_LATE_SAMPLE=false
+      - SLAVE_TV_NS=0
+      - DEPTH_CMD=1
+      - DEPTH_TX=1
+      - DEPTH_RX=1
+
+  #---------------------------------------
+  sim_depth1_keep:
+  #---------------------------------------
+    << : *sim_basic
+    description     : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM), FIFO depths 1 - KEEP command mode
+    parameters      :
+      - TESTS_LIST=keep
+      - RX_LATE_SAMPLE=false
+      - SLAVE_TV_NS=0
+      - DEPTH_CMD=1
+      - DEPTH_TX=1
+      - DEPTH_RX=1
+
+  #---------------------------------------
+  sim_depth1_disable:
+  #---------------------------------------
+    << : *sim_basic
+    description     : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM), FIFO depths 1 - abort by spi_enable = 0, commands dropped while disabled
+    parameters      :
+      - TESTS_LIST=disable
+      - RX_LATE_SAMPLE=false
+      - SLAVE_TV_NS=0
+      - DEPTH_CMD=1
+      - DEPTH_TX=1
+      - DEPTH_RX=1
+
+  #---------------------------------------
+  sim_depth1_status:
+  #---------------------------------------
+    << : *sim_basic
+    description     : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM), FIFO depths 1 - status flags and busy, TX FIFO full after 1 byte, master waiting for a TX byte, master stalled by a full RX FIFO
+    parameters      :
+      - TESTS_LIST=status
+      - RX_LATE_SAMPLE=false
+      - SLAVE_TV_NS=0
+      - DEPTH_CMD=1
+      - DEPTH_TX=1
+      - DEPTH_RX=1
+
+  #---------------------------------------
   # Flash model testbench (sim/models) : compiled once per model (MODEL),
   # scenarios chosen at run time (TESTS_LIST, empty : build and
   # elaboration only).
@@ -594,7 +690,9 @@ parameters :
     paramtype   : generic
 
   #---------------------------------------
-  # Generics of sbi_SPI_wrapper (lint_ghdl_synth_*, syn_*)
+  # Generics of sbi_SPI_wrapper (lint_ghdl_synth_*, syn_*) ; DEPTH_CMD,
+  # DEPTH_TX and DEPTH_RX also of tb_SPI basic (sim_depth1_*, default
+  # 4 / 8 / 8 in tb_SPI)
   #---------------------------------------
   USER_DEFINE_PRESCALER :
     description : true, prescaler register writable by software ; false, ratio fixed to PRESCALER_RATIO

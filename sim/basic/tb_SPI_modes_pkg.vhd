@@ -9,19 +9,26 @@
 --              with a different prescaler (0, 1, 2, 5), each scenario from
 --              reset :
 --              * single  : single full duplex 1 and 4 bytes, MOSI and MISO
---                          bytes, SCLK period and half period
+--                          bytes, SCLK period and half period ; the TX
+--                          writes stay at most DEPTH_TX bytes ahead of the
+--                          RX reads (they alternate at DEPTH_TX = 1)
 --              * dual    : dual TX only (slave checks the lanes) and RX only
 --                          (slave drives the lanes)
 --              * quad    : quad TX only and RX only
 --              * stop    : commands without last keep CS low, STOP command
 --              * cs_high : 2 transactions back to back, CS# high time
---                          >= CS_HIGH_MIN_CYCLES
+--                          >= CS_HIGH_MIN_CYCLES ; each TX byte written
+--                          before its command
 -------------------------------------------------------------------------------
 -- Copyright (c) 2026
 -------------------------------------------------------------------------------
 -- Revisions  :
 -- Date        Version  Author   Description
 -- 2026-11-20  1.0      mrosiere Created (split of tb_SPI)
+-- 2026-12-07  1.1      mrosiere single : TX writes at most depth_tx bytes
+--                               ahead of the RX reads ; cs_high : byte,
+--                               command, byte, command (was 2 bytes then 2
+--                               commands : blocks at DEPTH_TX = 1)
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -42,9 +49,11 @@ use     work.tb_SPI_bfm_pkg.all;
 
 package tb_SPI_modes_pkg is
 
-  -- Single full duplex transfers of 1 and 4 bytes in the 4 modes
+  -- Single full duplex transfers of 1 and 4 bytes in the 4 modes, TX writes
+  -- at most depth_tx bytes ahead of the RX reads
   procedure test_single
-    (signal   clk      : in    std_logic
+    (constant depth_tx : in    positive
+    ;signal   clk      : in    std_logic
     ;signal   sbi_if   : inout t_sbi_if
     ;signal   tb_req   : inout tb_req_t
     ;signal   tb_rsp   : in    tb_rsp_t
@@ -121,9 +130,12 @@ package body tb_SPI_modes_pkg is
     configure(C_CPOL, C_CPHA, mode_ratio(mode), '0', clk, sbi_if, tb_req, pads);
   end procedure;
 
-  -- Single full duplex transfer of nb bytes, CS released at the end
+  -- Single full duplex transfer of nb bytes, CS released at the end. The TX
+  -- writes stay at most ahead bytes ahead of the RX reads (the master stops
+  -- on a full RX FIFO) : with ahead = 1, writes and reads alternate
   procedure single
     (constant nb       : in    natural
+    ;constant ahead    : in    positive
     ;constant ratio    : in    natural
     ;constant seed     : in    natural
     ;variable nb_trans : inout natural
@@ -138,9 +150,13 @@ package body tb_SPI_modes_pkg is
     slave_setup(1, true, seed, tb_req);
     write_reg(SPI_CMD, cmd(SPI_CMD_SIZE_SINGLE_RAW, true, true, true, nb), msg & " : command", clk, sbi_if);
     for i in 0 to nb-1 loop
+      if i >= ahead
+      then
+        check_reg(SPI_DATA, pattern(seed+100, i-ahead), msg & " : RX byte " & to_string(i-ahead), clk, sbi_if);
+      end if;
       write_reg(SPI_DATA, pattern(seed, i), msg & " : TX byte " & to_string(i), clk, sbi_if);
     end loop;
-    for i in 0 to nb-1 loop
+    for i in nb-minimum(nb, ahead) to nb-1 loop
       check_reg(SPI_DATA, pattern(seed+100, i), msg & " : RX byte " & to_string(i), clk, sbi_if);
     end loop;
     wait_end_of_transaction(nb_trans, msg, tb_rsp, pads);
@@ -202,7 +218,8 @@ package body tb_SPI_modes_pkg is
   end procedure;
 
   procedure test_single
-    (signal   clk      : in    std_logic
+    (constant depth_tx : in    positive
+    ;signal   clk      : in    std_logic
     ;signal   sbi_if   : inout t_sbi_if
     ;signal   tb_req   : inout tb_req_t
     ;signal   tb_rsp   : in    tb_rsp_t
@@ -212,8 +229,8 @@ package body tb_SPI_modes_pkg is
   begin
     for mode in 0 to 3 loop
       configure_mode(mode, clk, sbi_if, tb_req, pads);
-      single(1, mode_ratio(mode), 2*mode  , v_nb_trans, "Mode " & to_string(mode) & " single 1 byte" , clk, sbi_if, tb_req, tb_rsp, pads);
-      single(4, mode_ratio(mode), 2*mode+1, v_nb_trans, "Mode " & to_string(mode) & " single 4 bytes", clk, sbi_if, tb_req, tb_rsp, pads);
+      single(1, depth_tx, mode_ratio(mode), 2*mode  , v_nb_trans, "Mode " & to_string(mode) & " single 1 byte" , clk, sbi_if, tb_req, tb_rsp, pads);
+      single(4, depth_tx, mode_ratio(mode), 2*mode+1, v_nb_trans, "Mode " & to_string(mode) & " single 4 bytes", clk, sbi_if, tb_req, tb_rsp, pads);
     end loop;
   end procedure;
 
@@ -293,9 +310,10 @@ package body tb_SPI_modes_pkg is
     for mode in 0 to 3 loop
       configure_mode(mode, clk, sbi_if, tb_req, pads);
       slave_setup(1, false, mode, tb_req);
+      -- Each byte before its command (one byte ahead : never blocks)
       write_reg(SPI_DATA, pattern(mode, 0), "Mode " & to_string(mode) & " : TX byte 0", clk, sbi_if);
-      write_reg(SPI_DATA, pattern(mode, 1), "Mode " & to_string(mode) & " : TX byte 1", clk, sbi_if);
       write_reg(SPI_CMD, cmd(SPI_CMD_SIZE_SINGLE_RAW, true, false, true, 1), "Mode " & to_string(mode) & " : command 1 TX 1 byte, last", clk, sbi_if);
+      write_reg(SPI_DATA, pattern(mode, 1), "Mode " & to_string(mode) & " : TX byte 1", clk, sbi_if);
       write_reg(SPI_CMD, cmd(SPI_CMD_SIZE_SINGLE_RAW, true, false, true, 1), "Mode " & to_string(mode) & " : command 2 TX 1 byte, last", clk, sbi_if);
       wait_end_of_transaction(v_nb_trans, "Mode " & to_string(mode) & " back to back transactions (1st)", tb_rsp, pads);
       wait_end_of_transaction(v_nb_trans, "Mode " & to_string(mode) & " back to back transactions (2nd)", tb_rsp, pads);

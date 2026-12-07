@@ -14,6 +14,9 @@
 --              SLAVE_TV_NS    : the slave drives its outputs SLAVE_TV_NS
 --                               after the shift edge (RX_LATE_SAMPLE : MISO
 --                               round trip of one SCLK period)
+--              DEPTH_CMD      : generics of the DUT, depths of the command,
+--              DEPTH_TX         TX and RX FIFOs (4 / 8 / 8 : reference
+--              DEPTH_RX         configuration, 1 : minimum)
 -------------------------------------------------------------------------------
 -- Revisions  :
 -- Date        Version  Author   Description
@@ -23,6 +26,8 @@
 -- 2026-11-20  2.1      mrosiere TESTS_LIST, scenarios in tb_SPI_<group>_pkg,
 --                               helpers in tb_SPI_bfm_pkg, reset pulse
 --                               before each scenario
+-- 2026-12-07  2.2      mrosiere Generics DEPTH_CMD / DEPTH_TX / DEPTH_RX
+--                               (were 4 / 8 / 8 in the DUT instance)
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -47,9 +52,12 @@ use     work.tb_SPI_tests_pkg.all;
 
 entity tb_SPI is
   generic (
-    TESTS_LIST     : string  := "";     -- Scenarios, e.g. "single,status"
-    RX_LATE_SAMPLE : boolean := false;  -- RX_LATE_SAMPLE of the DUT
-    SLAVE_TV_NS    : natural := 0       -- Slave output valid time after the shift edge (ns)
+    TESTS_LIST     : string   := "";     -- Scenarios, e.g. "single,status"
+    RX_LATE_SAMPLE : boolean  := false;  -- RX_LATE_SAMPLE of the DUT
+    SLAVE_TV_NS    : natural  := 0;      -- Slave output valid time after the shift edge (ns)
+    DEPTH_CMD      : positive := 4;      -- Command FIFO depth
+    DEPTH_TX       : positive := 8;      -- TX FIFO depth
+    DEPTH_RX       : positive := 8       -- RX FIFO depth
   );
 end tb_SPI;
 
@@ -108,9 +116,9 @@ begin
       NAME                  => "SPI"
      ,USER_DEFINE_PRESCALER => true
      ,PRESCALER_RATIO       => C_PRESCALER_RST
-     ,DEPTH_CMD             => 4
-     ,DEPTH_TX              => 8
-     ,DEPTH_RX              => 8
+     ,DEPTH_CMD             => DEPTH_CMD
+     ,DEPTH_TX              => DEPTH_TX
+     ,DEPTH_RX              => DEPTH_RX
      ,RX_LATE_SAMPLE        => RX_LATE_SAMPLE
      ,HANDLE_HOLD_WP        => false
      ,CS_HIGH_MIN_CYCLES    => C_CS_HIGH_MIN
@@ -287,7 +295,7 @@ begin
   -----------------------------------------------------------------------------
   p_sequencer : process
   begin
-    log(ID_LOG_HDR, "RX_LATE_SAMPLE = " & to_string(RX_LATE_SAMPLE) & ", SLAVE_TV_NS = " & to_string(SLAVE_TV_NS) & ", TESTS_LIST : " & TESTS_LIST, C_SCOPE);
+    log(ID_LOG_HDR, "RX_LATE_SAMPLE = " & to_string(RX_LATE_SAMPLE) & ", SLAVE_TV_NS = " & to_string(SLAVE_TV_NS) & ", DEPTH_CMD = " & to_string(DEPTH_CMD) & ", DEPTH_TX = " & to_string(DEPTH_TX) & ", DEPTH_RX = " & to_string(DEPTH_RX) & ", TESTS_LIST : " & TESTS_LIST, C_SCOPE);
 
     -- Every name is checked before the first scenario
     for i in 1 to list_length(TESTS_LIST) loop
@@ -304,7 +312,7 @@ begin
       do_reset(clk_i, arst_b_i);
 
       log(ID_LOG_HDR, "TEST " & integer'image(i) & "/" & integer'image(list_length(TESTS_LIST)) & " : " & list_item(TESTS_LIST, i), C_SCOPE);
-      run_test(list_item(TESTS_LIST, i), clk_i, sbi_if, tb_req, tb_rsp, pads);
+      run_test(list_item(TESTS_LIST, i), DEPTH_CMD, DEPTH_TX, DEPTH_RX, clk_i, sbi_if, tb_req, tb_rsp, pads);
     end loop;
 
     report_alert_counters(FINAL);

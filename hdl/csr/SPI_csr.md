@@ -63,7 +63,7 @@ SPI Status Register (read only, writes are ignored). data and cmd are blocking F
 1 : TX FIFO (data write) is empty
 
 ### [1:1] tx_full
-1 : TX FIFO (data write) is full, a write to data waits until the SPI master pops a byte (always 1 with DEPTH_TX=0 outside the master handshake)
+1 : TX FIFO (data write) is full, a write to data waits until the SPI master pops a byte
 
 ### [2:2] rx_empty
 1 : RX FIFO (data read) is empty, a read of data waits until the SPI master pushes a byte
@@ -75,7 +75,7 @@ SPI Status Register (read only, writes are ignored). data and cmd are blocking F
 1 : Command FIFO is empty
 
 ### [5:5] cmd_full
-1 : Command FIFO is full, a write to cmd waits until the SPI master pops a command (always 1 with DEPTH_CMD=0 outside the master handshake)
+1 : Command FIFO is full, a write to cmd waits until the SPI master pops a command
 
 ### [6:6] busy
 1 : SPI transaction in progress (CS# active or SPI master not idle) or command pending, 0 : all commands are done and CS# is released

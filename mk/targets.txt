@@ -20,6 +20,13 @@ sim_basic_status                : Simulation of sbi_SPI with the SPI slave model
 sim_basic_stop                  : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM) - commands without last then STOP in the 4 modes
 sim_cy15b104qs                  : Simulation of sbi_SPI with the cy15b104qs flash model - Read, Fast Read
 sim_cy15v104qs                  : Simulation of sbi_SPI with the cy15v104qs flash model - Read, Fast Read
+sim_depth1_cs_high              : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM), FIFO depths 1 - back to back transactions, each TX byte written before its command, CS# high time, in the 4 modes
+sim_depth1_disable              : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM), FIFO depths 1 - abort by spi_enable = 0, commands dropped while disabled
+sim_depth1_keep                 : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM), FIFO depths 1 - KEEP command mode
+sim_depth1_reset_values         : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM), FIFO depths 1 - reset values, pads driven by the master in reset
+sim_depth1_single               : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM), FIFO depths 1 - single full duplex 1 and 4 bytes in the 4 modes, TX writes and RX reads alternate
+sim_depth1_status               : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM), FIFO depths 1 - status flags and busy, TX FIFO full after 1 byte, master waiting for a TX byte, master stalled by a full RX FIFO
+sim_depth1_stop                 : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM), FIFO depths 1 - commands without last then STOP in the 4 modes
 sim_m25p40                      : Simulation of sbi_SPI with the m25p40 flash model - Read, Fast Read
 sim_m45pe80                     : Simulation of sbi_SPI with the m45pe80 flash model - Read, Fast Read
 sim_s25fl064p                   : Simulation of sbi_SPI with the s25fl064p flash model - Read, Fast Read

@@ -17,18 +17,18 @@
 	}
 	{
 	    name         : "DEPTH_TX"
-	    desc         : "Depth of FIFO TX (SW2HW)"
-	    type         : "natural"
+	    desc         : "Depth of FIFO TX (SW2HW), minimum 1"
+	    type         : "positive"
 	}
 	{
 	    name         : "DEPTH_RX"
-	    desc         : "Depth of FIFO RX (HW2SW)"
-	    type         : "natural"
+	    desc         : "Depth of FIFO RX (HW2SW), minimum 1"
+	    type         : "positive"
 	}
 	{
 	    name         : "DEPTH_CMD"
-	    desc         : "Depth of FIFO Command (SW2HW)"
-	    type         : "natural"
+	    desc         : "Depth of FIFO Command (SW2HW), minimum 1"
+	    type         : "positive"
 	}
     ]
 
@@ -205,7 +205,7 @@
                 {
                     name: "tx_full",
                     bits: "1",
-                    desc: "1 : TX FIFO (data write) is full, a write to data waits until the SPI master pops a byte (always 1 with DEPTH_TX=0 outside the master handshake)"
+                    desc: "1 : TX FIFO (data write) is full, a write to data waits until the SPI master pops a byte"
                 },
                 {
                     name: "rx_empty",
@@ -225,7 +225,7 @@
                 {
                     name: "cmd_full",
                     bits: "5",
-                    desc: "1 : Command FIFO is full, a write to cmd waits until the SPI master pops a command (always 1 with DEPTH_CMD=0 outside the master handshake)"
+                    desc: "1 : Command FIFO is full, a write to cmd waits until the SPI master pops a command"
                 },
                 {
                     name: "busy",

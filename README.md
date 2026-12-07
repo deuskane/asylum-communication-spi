@@ -70,7 +70,7 @@ The protocol engine, `spi_master`, has AXI-Stream-like valid/ready interfaces an
 - Single, dual, quad and octal data lanes, selected per command
 - SCLK prescaler: `f_sclk = f_clk / (2 x (ratio + 1))`, fixed or software-writable
 - Command FIFO: up to 4 bytes per command, or 64 bytes with a `KEEP` command; CS# kept low between commands to build a flash transaction (opcode, address, dummy, data)
-- Configurable FIFO depths (0 = no storage, the CPU writes straight into the SPI master)
+- Configurable FIFO depths (minimum 1, default 1)
 - Status register: FIFO empty / full flags and busy
 - Optional WP# / HOLD# handling for quad flashes, minimum CS# high time (flash tSHSL)
 - Optional late RX sampling with input registers for slow pads or fast SCLK
@@ -193,9 +193,9 @@ Generics of `sbi_SPI`:
 | `NAME` | string | `""` | Instance name, visible in `sbi_tgt_o.info` |
 | `USER_DEFINE_PRESCALER` | boolean | *(none)* | `true`: the `prescaler` register is software-writable; `false`: the ratio is fixed to `PRESCALER_RATIO` |
 | `PRESCALER_RATIO` | std_logic_vector(7 downto 0) | *(none)* | Reset (or fixed) value of the prescaler ratio |
-| `DEPTH_CMD` | natural | `0` | Depth of the command FIFO (0 = no FIFO) |
-| `DEPTH_TX` | natural | `0` | Depth of the TX FIFO (0 = no FIFO) |
-| `DEPTH_RX` | natural | `0` | Depth of the RX FIFO (0 = no FIFO) |
+| `DEPTH_CMD` | positive | `1` | Depth of the command FIFO, minimum 1 |
+| `DEPTH_TX` | positive | `1` | Depth of the TX FIFO, minimum 1 |
+| `DEPTH_RX` | positive | `1` | Depth of the RX FIFO, minimum 1 |
 | `HANDLE_HOLD_WP` | boolean | `false` | `true`: `io(2)` (WP#) and `io(3)` (HOLD#) are driven high (inactive) except when a quad or octal command uses them as data lanes |
 | `CS_HIGH_MIN_CYCLES` | natural | `0` | Minimum number of `clk_i` cycles with CS# high between two transactions (flash tSHSL), e.g. 5 for 100 ns at 50 MHz. CS# always stays high at least one SCLK period |
 | `RX_LATE_SAMPLE` | boolean | `false` | `true`: `io_i` goes through input registers and is sampled one SCLK period after the sample edge, see [Timing](#timing) |
@@ -209,13 +209,13 @@ Figures of the `syn_*` targets (`make nonreg_syn`, see [Targets](#targets)): [sy
 
 | Configuration | LUT¹ | LUTRAM¹ | FF¹ | CARRY4¹ | MUXF7/F8¹ | BRAM¹ | DSP¹ | Area² (µm²) | kGE³ |
 |---|---|---|---|---|---|---|---|---|---|
-| `syn_default` (FIFOs 8/8/8) | 154 | 24 | 116 | 11 | 22 | 0 | 0 | 12968.69 | 3.455 |
+| `syn_default` (FIFOs 1/1/1) | 145 | 0 | 122 | 5 | 5 | 0 | 0 | 5412.69 | 1.442 |
 | `syn_sim_basic` (FIFOs 4/8/8, prescaler reset 15) | 150 | 24 | 114 | 11 | 17 | 0 | 0 | 11573.60 | 3.083 |
 | `syn_sim_models` (FIFOs 4/4/4, prescaler reset 15) | 149 | 24 | 110 | 11 | 8 | 0 | 0 | 8810.95 | 2.347 |
-| `syn_fixed_prescaler` (FIFOs 8/8/8, prescaler fixed to 15) | 154 | 24 | 108 | 11 | 23 | 0 | 0 | 12594.58 | 3.355 |
-| `syn_rx_late_sample` (FIFOs 8/8/8, `RX_LATE_SAMPLE`) | 161 | 24 | 127 | 11 | 31 | 0 | 0 | 13188.90 | 3.514 |
+| `syn_fixed_prescaler` (FIFOs 1/1/1, prescaler fixed to 15) | 142 | 0 | 114 | 5 | 8 | 0 | 0 | 5048.59 | 1.345 |
+| `syn_rx_late_sample` (FIFOs 1/1/1, `RX_LATE_SAMPLE`) | 144 | 0 | 133 | 5 | 9 | 0 | 0 | 5650.42 | 1.505 |
 
-¹ Xilinx Artix-7 (LUT6), Yosys 0.33 `synth_xilinx -flatten -noiopad -noclkbuf`, before place and route: every cell of the netlist is counted, Vivado may differ. Identical cells are merged as a vendor tool does (`opt_merge -share_all`): the inverters of an active-low reset net become one; every remaining cell is counted, an `INV` as a `LUT1`. The FIFO storage is in LUTRAM (`RAM32M`), not in BRAM.
+¹ Xilinx Artix-7 (LUT6), Yosys 0.33 `synth_xilinx -flatten -noiopad -noclkbuf`, before place and route: every cell of the netlist is counted, Vivado may differ. Identical cells are merged as a vendor tool does (`opt_merge -share_all`): the inverters of an active-low reset net become one; every remaining cell is counted, an `INV` as a `LUT1`. The FIFO storage is in LUTRAM (`RAM32M`), not in BRAM; a FIFO of depth 1 is a register.
 
 ² SkyWater sky130 `sky130_fd_sc_hd`, typical corner (tt, 25 °C, 1.80 V), Yosys 0.33 `synth` + `dfflibmap` + `abc -liberty`: standard-cell area only, no timing constraint, no buffering, clock tree or placement; the FIFO storage becomes flip-flops (no SRAM macro).
 
@@ -302,7 +302,7 @@ Four 8-bit registers (2 address bits): `data` (0x0), `cmd` (0x1, write) / `statu
 
 ### Transfers
 
-1. Write the commands to `cmd` and the bytes to send to `data`, in any order.
+1. Write a command to `cmd`, then the bytes it sends to `data`. Writing ahead is fine within the FIFOs: never more than `DEPTH_TX` bytes ahead of their command, nor more than `DEPTH_CMD + 1` commands ahead of their bytes (the SPI master holds one command while it waits for its bytes), else the write blocks the bus for ever.
 2. Read the received bytes from `data`.
 3. Before changing `cfg` or `prescaler`, wait for `status.busy = 0` (all commands done, CS# released).
 
@@ -311,8 +311,7 @@ Four 8-bit registers (2 address bits): `data` (0x0), `cmd` (0x1, write) / `statu
 `data` and `cmd` are blocking: a read of an empty RX FIFO or a write to a full FIFO holds the bus (and the CPU) until the SPI master moves. `status` is never blocking:
 
 - read `data` only when `status.rx_empty = 0`;
-- with FIFOs (`DEPTH_* > 0`), write `data` when `status.tx_full = 0` and `cmd` when `status.cmd_full = 0`;
-- with a depth of 0, `tx_full` / `cmd_full` read 1 outside the handshake: the write simply completes when the master takes the byte or the command;
+- write `data` when `status.tx_full = 0` and `cmd` when `status.cmd_full = 0`;
 - the master stops on a full RX FIFO: for a long full-duplex command, interleave the writes of `data` and the reads of `data` instead of writing all the TX bytes first (the bus blocks once the command is longer than `DEPTH_TX + DEPTH_RX + 2` bytes).
 
 ### Example: read the JEDEC ID of a SPI flash
@@ -370,7 +369,7 @@ For transfers longer than 4 bytes, send one `CONFIG` command then `KEEP` command
 
 | File | DUT | Description |
 |------|-----|-------------|
-| [sim/basic/tb_SPI.vhd](sim/basic/tb_SPI.vhd) | `sbi_SPI` | Self-checking UVVM testbench with the SBI VIP and a SPI slave model in the bench, generics `TESTS_LIST` (scenarios, see below), `RX_LATE_SAMPLE` (of the DUT) and `SLAVE_TV_NS` (output valid time of the slave). The slave checks MOSI, drives MISO or the data lanes according to CPOL/CPHA, and checks the SCLK idle level on the CS# edges; a monitor checks the CS# high time between 2 transactions. The scenarios configure the slave and read its results through the records `tb_req` / `tb_rsp`. Scenarios in [tb_SPI_reset_pkg](sim/basic/tb_SPI_reset_pkg.vhd), [tb_SPI_modes_pkg](sim/basic/tb_SPI_modes_pkg.vhd) and [tb_SPI_cmd_pkg](sim/basic/tb_SPI_cmd_pkg.vhd), names and dispatch in [tb_SPI_tests_pkg](sim/basic/tb_SPI_tests_pkg.vhd), helpers (register accesses, configuration, slave requests and checks, reset pulse) in [tb_SPI_bfm_pkg](sim/basic/tb_SPI_bfm_pkg.vhd) |
+| [sim/basic/tb_SPI.vhd](sim/basic/tb_SPI.vhd) | `sbi_SPI` | Self-checking UVVM testbench with the SBI VIP and a SPI slave model in the bench, generics `TESTS_LIST` (scenarios, see below), `RX_LATE_SAMPLE`, `DEPTH_CMD` / `DEPTH_TX` / `DEPTH_RX` (of the DUT; depths 4 / 8 / 8 by default, 1 in the `sim_depth1_*` targets) and `SLAVE_TV_NS` (output valid time of the slave). The slave checks MOSI, drives MISO or the data lanes according to CPOL/CPHA, and checks the SCLK idle level on the CS# edges; a monitor checks the CS# high time between 2 transactions. The scenarios configure the slave and read its results through the records `tb_req` / `tb_rsp`. Scenarios in [tb_SPI_reset_pkg](sim/basic/tb_SPI_reset_pkg.vhd), [tb_SPI_modes_pkg](sim/basic/tb_SPI_modes_pkg.vhd) and [tb_SPI_cmd_pkg](sim/basic/tb_SPI_cmd_pkg.vhd), names and dispatch in [tb_SPI_tests_pkg](sim/basic/tb_SPI_tests_pkg.vhd), helpers (register accesses, configuration, slave requests and checks, reset pulse) in [tb_SPI_bfm_pkg](sim/basic/tb_SPI_bfm_pkg.vhd) |
 | [sim/models/tb_SPI.vhd](sim/models/tb_SPI.vhd) | `sbi_SPI` | UVVM testbench against a real SPI flash model, generics `TESTS_LIST` and `MODEL`. Scenarios in [tb_SPI_models_read_pkg](sim/models/tb_SPI_models_read_pkg.vhd) (every model) and [tb_SPI_models_multi_io_pkg](sim/models/tb_SPI_models_multi_io_pkg.vhd) (`s25fl512s` only), names, applicability and dispatch in [tb_SPI_models_tests_pkg](sim/models/tb_SPI_models_tests_pkg.vhd), helpers in [tb_SPI_models_bfm_pkg](sim/models/tb_SPI_models_bfm_pkg.vhd). The flash models are not reset: the first scenario waits their power-up time (800 µs), each scenario sets what it needs (quad enable) and leaves the flash in its standard mode |
 
 Flash models in [models/](models/) (Free Model Foundry, core [SPI_models.core](SPI_models.core)): `at25df161`, `cy15b104qs`, `cy15v104qs`, `m25p40`, `m45pe80`, `s25fl064p`, `s25fl512s`, `s35hl256t`.
@@ -379,20 +378,22 @@ Flash models in [models/](models/) (Free Model Foundry, core [SPI_models.core](S
 
 The scenarios are chosen at run time with the generic `TESTS_LIST`: names separated by `,` without space (`single,status,single`), a name may be repeated. The sequencer first checks every name (an unknown name, or a scenario that does not apply to `MODEL`, is a `TB_ERROR` before any scenario runs), then for each scenario drives a reset pulse with the bus inactive, logs `TEST <i>/<N> : <name>` and runs it: each scenario starts from reset and configures the DUT itself. The empty list (default) only compiles and elaborates the testbench. The list is parsed and its names checked with `list_length` / `list_item` / `list_contains` of `asylum.string_pkg` (`asylum:utils:pkg` >= 1.10.0).
 
-`tb_SPI` basic (checks counted as the `=> OK` lines of the log; the mode scenarios run the 4 SPI modes with the prescalers 0, 1, 2 and 5):
+`tb_SPI` basic (checks counted as the `=> OK` lines of the log, for the FIFO depths 4 / 8 / 8 (`sim_basic_*`) and 1 (`sim_depth1_*`, `-`: no target); the mode scenarios run the 4 SPI modes with the prescalers 0, 1, 2 and 5):
 
 | Name | Checks | Description |
 |------|--------|-------------|
-| `reset_values` | 8 | Reset values of `cfg`, `status`, `prescaler`; with `spi_enable = 0` CS# and SCLK are driven (CS# high, SCLK at CPOL), the IO pads are disabled |
-| `single` | 96 | Single full duplex 1 and 4 bytes: MOSI and MISO bytes, SCLK period and half period |
-| `dual` | 68 | Dual TX only (the slave checks the lanes) and RX only (the slave drives the lanes), 3 bytes |
-| `quad` | 76 | Quad TX only and RX only, 4 bytes |
-| `stop` | 56 | Commands without `last` keep CS# low with SCLK idle, then a STOP command ends the transaction |
-| `cs_high` | 40 | 2 transactions queued back to back: CS# high time >= `CS_HIGH_MIN_CYCLES` |
-| `keep` | 20 | `KEEP` command (1 + 9 bytes, 6-bit `nb_bytes`); a dummy `KEEP` command with `last` is not a STOP |
-| `loopback` | 9 | Loopback: the RX bytes are the TX bytes |
-| `disable` | 14 | `spi_enable = 0` aborts the transaction (CS# driven high, SCLK at CPOL), the commands and TX bytes written while disabled are dropped |
-| `status` | 49 | Status flags and busy: TX FIFO full without command, busy during the transaction, master stalled by a full RX FIFO |
+| `reset_values` | 8 / 8 | Reset values of `cfg`, `status`, `prescaler`; with `spi_enable = 0` CS# and SCLK are driven (CS# high, SCLK at CPOL), the IO pads are disabled |
+| `single` | 96 / 96 | Single full duplex 1 and 4 bytes: MOSI and MISO bytes, SCLK period and half period; the TX writes stay at most `DEPTH_TX` bytes ahead of the RX reads (they alternate at depth 1) |
+| `dual` | 68 / - | Dual TX only (the slave checks the lanes) and RX only (the slave drives the lanes), 3 bytes |
+| `quad` | 76 / - | Quad TX only and RX only, 4 bytes |
+| `stop` | 56 / 56 | Commands without `last` keep CS# low with SCLK idle, then a STOP command ends the transaction |
+| `cs_high` | 40 / 40 | 2 transactions queued back to back, each TX byte written before its command (one byte ahead: no blocking at depth 1): CS# high time >= `CS_HIGH_MIN_CYCLES` |
+| `keep` | 20 / 20 | `KEEP` command (1 + 9 bytes, 6-bit `nb_bytes`); a dummy `KEEP` command with `last` is not a STOP |
+| `loopback` | 9 / - | Loopback: the RX bytes are the TX bytes |
+| `disable` | 14 / 14 | `spi_enable = 0` aborts the transaction (CS# driven high, SCLK at CPOL), the commands and TX bytes written while disabled are dropped |
+| `status` | 49 / 37 | Status flags and busy: TX FIFO full after `DEPTH_TX` bytes without command (the next write would block, seen without blocking the bus), master waiting for a TX byte with the 2nd command in the command FIFO (`DEPTH_TX` < 4; `cmd_full` at depth 1), busy during the transaction, master stalled by a full RX FIFO (`DEPTH_RX + 2` bytes) |
+
+The configuration with the FIFO depths 1 was validated with 4 RTL mutants that no `sim_basic_*` target kills, each scenario run alone: the master does not wait for a TX byte after the first byte of a command (killed by `sim_depth1_single` and `_status`), `status.cmd_full` stuck at 0 (`sim_depth1_status`), and two mutants of the depth-1 flags of `fifo_sync` (asylum-component-fifo, the FIFOs of `data` and `cmd`): never empty nor full (killed by the 7 `sim_depth1_*` targets) and never full (`_cs_high`, `_keep`, `_stop`, `_status`).
 
 Flash model testbench (checks with `MODEL = s25fl512s`):
 
@@ -414,6 +415,7 @@ Flash model testbench (checks with `MODEL = s25fl512s`):
 | `sim_basic` | `tb_SPI` | Reference configuration of `tb_SPI` basic (default generics: RX sampled on the sample edge): build and elaboration only (`TESTS_LIST` empty), base of the scenario targets and of the list runs |
 | `sim_basic_<name>` | `tb_SPI` | One target per scenario of `tb_SPI` basic: `sim_basic_reset_values`, `_single`, `_dual`, `_quad`, `_stop`, `_cs_high`, `_keep`, `_loopback`, `_disable`, `_status` (436 checks in all) |
 | `sim_basic_late` | `tb_SPI` | `RX_LATE_SAMPLE = true` and a slave output valid time (25 ns) longer than half a SCLK period, every scenario (436 checks) |
+| `sim_depth1_<name>` | `tb_SPI` | `DEPTH_CMD = DEPTH_TX = DEPTH_RX = 1` (the default of `sbi_SPI`), one target per scenario that depends on the FIFO depths: `sim_depth1_reset_values`, `_single`, `_stop`, `_cs_high`, `_keep`, `_disable`, `_status` (271 checks in all; `dual`, `quad` and `loopback` use the FIFOs as `single` does) |
 | `sim_s25fl512s` | `tb` | Reference configuration of the flash model testbench (`s25fl512s`, the only model with the dual and quad scenarios): build and elaboration only |
 | `sim_s25fl512s_<name>` | `tb` | One target per scenario with `s25fl512s`: `sim_s25fl512s_read`, `_fast_read`, `_dual_read`, `_dual_io_read`, `_quad_read`, `_quad_io_read`, `_quad_io_read_cont` (133 checks in all) |
 | `sim_<model>` | `tb` | Other flash models (`at25df161`, `cy15b104qs`, `cy15v104qs`, `m25p40`, `m45pe80`, `s25fl064p`, `s35hl256t`): `read` and `fast_read` (24 checks) |
@@ -421,7 +423,7 @@ Flash model testbench (checks with `MODEL = s25fl512s`):
 | `lint_ghdl_synth_<config>` | `asylum.sbi_SPI_wrapper` | `ghdl --synth` check (no latch, synthesizable) for 5 generic configurations: `default`, `sim_basic`, `sim_models`, `fixed_prescaler`, `rx_late_sample` |
 | `syn_<config>` | `asylum.sbi_SPI_wrapper` | Synthesis with Yosys, Artix-7 and sky130 (see [Resources](#resources)), same 5 configurations as `lint_ghdl_synth_<config>`: `syn_default`, `syn_sim_basic`, `syn_sim_models`, `syn_fixed_prescaler`, `syn_rx_late_sample` |
 
-The reference configuration of a testbench has a build-only base target and one target per scenario: one CI job per scenario, a failure is isolated. Every other configuration has one target that runs its whole list: the `TEST <i>/<N>` header names a failing scenario. FuseSoC replaces the `parameters` list of an inherited target, so each target repeats the generics of its configuration.
+The reference configuration of a testbench has a build-only base target and one target per scenario: one CI job per scenario, a failure is isolated; so has the configuration with the FIFO depths 1 (without a base target). Every other configuration has one target that runs its whole list: the `TEST <i>/<N>` header names a failing scenario. FuseSoC replaces the `parameters` list of an inherited target, so each target repeats the generics of its configuration.
 
 Every `sim_*`, `lint_*` and `syn_*` target is a job of the [GitHub CI](https://github.com/deuskane/asylum-communication-spi/actions/workflows/ci.yml), run in the [asylum-env](https://github.com/deuskane/asylum-ci) image (GHDL, FuseSoC, UVVM, Yosys). The `sim`, `lint` and `syn` badges count the passed and failed targets of the last run on `main`.
 
@@ -443,19 +445,19 @@ To run a list of scenarios, build the testbench once, then run the list without 
 
 ```bash
 make sim_basic                   # build and elaboration (TESTS_LIST empty)
-fusesoc --cores-root . run --build-root build --no-export --run --target sim_basic asylum:communication:SPI:2.2.0 --TESTS_LIST=quad,status,quad
+fusesoc --cores-root . run --build-root build --no-export --run --target sim_basic asylum:communication:SPI:3.0.0 --TESTS_LIST=quad,status,quad
 make sim_s25fl512s
-fusesoc --cores-root . run --build-root build --no-export --run --target sim_s25fl512s asylum:communication:SPI:2.2.0 --TESTS_LIST=quad_read,read
+fusesoc --cores-root . run --build-root build --no-export --run --target sim_s25fl512s asylum:communication:SPI:3.0.0 --TESTS_LIST=quad_read,read
 ```
 
 or in the build directory of the target. `EXTRA_OPTIONS` replaces every generic set by the target: repeat the generics of the configuration, else their default values apply (`MODEL=m25p40`):
 
 ```bash
-cd build/asylum_communication_SPI_2.2.0/sim_s25fl512s-ghdl
+cd build/asylum_communication_SPI_3.0.0/sim_s25fl512s-ghdl
 make run EXTRA_OPTIONS="-gTESTS_LIST=quad_read,read -gMODEL=s25fl512s"
 ```
 
-To add a scenario: a `test_<name>` procedure in a scenario package (in the `sim_basic` or `models` fileset), its name in `C_TESTS` and its case in `run_test` of the `tests_pkg`, a `sim_basic_<name>` (or `sim_s25fl512s_<name>`) target and the name in the `TESTS_LIST` of the other configurations in [SPI.core](SPI.core), then `make mk/targets.txt` and `make ci_generate`.
+To add a scenario: a `test_<name>` procedure in a scenario package (in the `sim_basic` or `models` fileset), its name in `C_TESTS` and its case in `run_test` of the `tests_pkg`, a `sim_basic_<name>` (or `sim_s25fl512s_<name>`) target, a `sim_depth1_<name>` target if it depends on the FIFO depths, and the name in the `TESTS_LIST` of the other configurations in [SPI.core](SPI.core), then `make mk/targets.txt` and `make ci_generate`.
 
 Outside the CI, GHDL writes a waveform `dut.fst`, and `sbi_SPI` writes the dumps `dump_spi_cmd.txt`, `dump_spi_tx.txt`, `dump_spi_rx.txt`.
 

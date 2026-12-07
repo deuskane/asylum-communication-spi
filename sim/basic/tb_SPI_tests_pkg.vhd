@@ -14,6 +14,8 @@
 -- Revisions  :
 -- Date        Version  Author   Description
 -- 2026-11-20  1.0      mrosiere Created (split of tb_SPI)
+-- 2026-12-07  1.1      mrosiere FIFO depths depth_cmd / depth_tx / depth_rx
+--                               given to the scenarios single and status
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -41,12 +43,15 @@ package tb_SPI_tests_pkg is
 
   -- Run the scenario name
   procedure run_test
-    (constant name     : in    string
-    ;signal   clk      : in    std_logic
-    ;signal   sbi_if   : inout t_sbi_if
-    ;signal   tb_req   : inout tb_req_t
-    ;signal   tb_rsp   : in    tb_rsp_t
-    ;signal   pads     : in    pads_t
+    (constant name      : in    string
+    ;constant depth_cmd : in    positive   -- DEPTH_CMD
+    ;constant depth_tx  : in    positive   -- DEPTH_TX
+    ;constant depth_rx  : in    positive   -- DEPTH_RX
+    ;signal   clk       : in    std_logic
+    ;signal   sbi_if    : inout t_sbi_if
+    ;signal   tb_req    : inout tb_req_t
+    ;signal   tb_rsp    : in    tb_rsp_t
+    ;signal   pads      : in    pads_t
     );
 
 end package tb_SPI_tests_pkg;
@@ -54,12 +59,15 @@ end package tb_SPI_tests_pkg;
 package body tb_SPI_tests_pkg is
 
   procedure run_test
-    (constant name     : in    string
-    ;signal   clk      : in    std_logic
-    ;signal   sbi_if   : inout t_sbi_if
-    ;signal   tb_req   : inout tb_req_t
-    ;signal   tb_rsp   : in    tb_rsp_t
-    ;signal   pads     : in    pads_t
+    (constant name      : in    string
+    ;constant depth_cmd : in    positive   -- DEPTH_CMD
+    ;constant depth_tx  : in    positive   -- DEPTH_TX
+    ;constant depth_rx  : in    positive   -- DEPTH_RX
+    ;signal   clk       : in    std_logic
+    ;signal   sbi_if    : inout t_sbi_if
+    ;signal   tb_req    : inout tb_req_t
+    ;signal   tb_rsp    : in    tb_rsp_t
+    ;signal   pads      : in    pads_t
     ) is
   begin
     if    string_eq(name, "reset_values")
@@ -67,7 +75,7 @@ package body tb_SPI_tests_pkg is
       test_reset_values(clk, sbi_if, pads);
     elsif string_eq(name, "single")
     then
-      test_single      (clk, sbi_if, tb_req, tb_rsp, pads);
+      test_single      (depth_tx, clk, sbi_if, tb_req, tb_rsp, pads);
     elsif string_eq(name, "dual")
     then
       test_dual        (clk, sbi_if, tb_req, tb_rsp, pads);
@@ -91,7 +99,7 @@ package body tb_SPI_tests_pkg is
       test_disable     (clk, sbi_if, tb_req, tb_rsp, pads);
     elsif string_eq(name, "status")
     then
-      test_status      (clk, sbi_if, tb_req, tb_rsp, pads);
+      test_status      (depth_cmd, depth_tx, depth_rx, clk, sbi_if, tb_req, tb_rsp, pads);
     else
       alert(TB_ERROR, "Unknown test " & name, C_TB_SCOPE);
     end if;

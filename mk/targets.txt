@@ -1,3 +1,5 @@
+_sim_basic                      : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM) - build only (elaboration, no check), leading _ keeps it out of the CI and of nonreg_sim (scenarios of TESTS_LIST)
+_sim_s25fl512s                  : Simulation of sbi_SPI with the s25fl512s flash model - build only (elaboration, no check), leading _ keeps it out of the CI and of nonreg_sim (scenarios of TESTS_LIST)
 default                         : Default Target
 lint_ghdl                       : Lint with GHDL (-Wall analysis and elaboration of sbi_SPI_wrapper)
 lint_ghdl_synth_default         : Synthesis check of sbi_SPI_wrapper, default generics (PicoSoC)
@@ -6,7 +8,6 @@ lint_ghdl_synth_rx_late_sample  : Synthesis check of sbi_SPI_wrapper, late RX sa
 lint_ghdl_synth_sim_basic       : Synthesis check of sbi_SPI_wrapper, generics of sim_basic
 lint_ghdl_synth_sim_models      : Synthesis check of sbi_SPI_wrapper, generics of the model testbenches
 sim_at25df161                   : Simulation of sbi_SPI with the at25df161 flash model - Read, Fast Read
-sim_basic                       : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM) - build only (scenarios of TESTS_LIST)
 sim_basic_cs_high               : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM) - back to back transactions, CS# high time, in the 4 modes
 sim_basic_disable               : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM) - abort by spi_enable = 0, commands dropped while disabled
 sim_basic_dual                  : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM) - dual TX and RX in the 4 modes
@@ -30,7 +31,6 @@ sim_depth1_stop                 : Simulation of sbi_SPI with the SPI slave model
 sim_m25p40                      : Simulation of sbi_SPI with the m25p40 flash model - Read, Fast Read
 sim_m45pe80                     : Simulation of sbi_SPI with the m45pe80 flash model - Read, Fast Read
 sim_s25fl064p                   : Simulation of sbi_SPI with the s25fl064p flash model - Read, Fast Read
-sim_s25fl512s                   : Simulation of sbi_SPI with the s25fl512s flash model - build only (scenarios of TESTS_LIST)
 sim_s25fl512s_dual_io_read      : Simulation of sbi_SPI with the s25fl512s flash model - DIOR (0xBB)
 sim_s25fl512s_dual_read         : Simulation of sbi_SPI with the s25fl512s flash model - DOR (0x3B)
 sim_s25fl512s_fast_read         : Simulation of sbi_SPI with the s25fl512s flash model - Fast Read (0x0B)

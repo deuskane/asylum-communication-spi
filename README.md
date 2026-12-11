@@ -412,11 +412,11 @@ Flash model testbench (checks with `MODEL = s25fl512s`):
 | Target | Toplevel | Description |
 |--------|----------|-------------|
 | `default` | `asylum.sbi_SPI` | HDL fileset + CSR generation (not a simulation) |
-| `sim_basic` | `tb_SPI` | Reference configuration of `tb_SPI` basic (default generics: RX sampled on the sample edge): build and elaboration only (`TESTS_LIST` empty), base of the scenario targets and of the list runs |
+| `_sim_basic` | `tb_SPI` | Reference configuration of `tb_SPI` basic (default generics: RX sampled on the sample edge): build and elaboration only (`TESTS_LIST` empty, no check), base of the scenario targets and of the list runs |
 | `sim_basic_<name>` | `tb_SPI` | One target per scenario of `tb_SPI` basic: `sim_basic_reset_values`, `_single`, `_dual`, `_quad`, `_stop`, `_cs_high`, `_keep`, `_loopback`, `_disable`, `_status` (436 checks in all) |
 | `sim_basic_late` | `tb_SPI` | `RX_LATE_SAMPLE = true` and a slave output valid time (25 ns) longer than half a SCLK period, every scenario (436 checks) |
 | `sim_depth1_<name>` | `tb_SPI` | `DEPTH_CMD = DEPTH_TX = DEPTH_RX = 1` (the default of `sbi_SPI`), one target per scenario that depends on the FIFO depths: `sim_depth1_reset_values`, `_single`, `_stop`, `_cs_high`, `_keep`, `_disable`, `_status` (271 checks in all; `dual`, `quad` and `loopback` use the FIFOs as `single` does) |
-| `sim_s25fl512s` | `tb` | Reference configuration of the flash model testbench (`s25fl512s`, the only model with the dual and quad scenarios): build and elaboration only |
+| `_sim_s25fl512s` | `tb` | Reference configuration of the flash model testbench (`s25fl512s`, the only model with the dual and quad scenarios): build and elaboration only (no check) |
 | `sim_s25fl512s_<name>` | `tb` | One target per scenario with `s25fl512s`: `sim_s25fl512s_read`, `_fast_read`, `_dual_read`, `_dual_io_read`, `_quad_read`, `_quad_io_read`, `_quad_io_read_cont` (133 checks in all) |
 | `sim_<model>` | `tb` | Other flash models (`at25df161`, `cy15b104qs`, `cy15v104qs`, `m25p40`, `m45pe80`, `s25fl064p`, `s35hl256t`): `read` and `fast_read` (24 checks) |
 | `lint_ghdl` | `asylum.sbi_SPI_wrapper` | GHDL `-Wall` analysis and elaboration of [syn/sbi_SPI_wrapper.vhd](syn/sbi_SPI_wrapper.vhd) |
@@ -425,7 +425,7 @@ Flash model testbench (checks with `MODEL = s25fl512s`):
 
 The reference configuration of a testbench has a build-only base target and one target per scenario: one CI job per scenario, a failure is isolated; so has the configuration with the FIFO depths 1 (without a base target). Every other configuration has one target that runs its whole list: the `TEST <i>/<N>` header names a failing scenario. FuseSoC replaces the `parameters` list of an inherited target, so each target repeats the generics of its configuration.
 
-Every `sim_*`, `lint_*` and `syn_*` target is a job of the [GitHub CI](https://github.com/deuskane/asylum-communication-spi/actions/workflows/ci.yml), run in the [asylum-env](https://github.com/deuskane/asylum-ci) image (GHDL, FuseSoC, UVVM, Yosys). The `sim`, `lint` and `syn` badges count the passed and failed targets of the last run on `main`.
+Every `sim_*`, `lint_*` and `syn_*` target is a job of the [GitHub CI](https://github.com/deuskane/asylum-communication-spi/actions/workflows/ci.yml), run in the [asylum-env](https://github.com/deuskane/asylum-ci) image (GHDL, FuseSoC, UVVM, Yosys). The `sim`, `lint` and `syn` badges count the passed and failed targets of the last run on `main`. Build-only targets start with `_`: they are not in the CI nor in `make nonreg_sim`, run them with `make _sim_<name>`.
 
 ### How to Run
 
@@ -444,16 +444,16 @@ make TARGETS_FILTER=^sim_s25 nonreg_sim
 To run a list of scenarios, build the testbench once, then run the list without recompiling, either with FuseSoC (same `--build-root` and `--no-export` as the Makefile, so that the build of the target is reused; any generic of the target can be overridden after the VLNV):
 
 ```bash
-make sim_basic                   # build and elaboration (TESTS_LIST empty)
-fusesoc --cores-root . run --build-root build --no-export --run --target sim_basic asylum:communication:SPI:3.0.0 --TESTS_LIST=quad,status,quad
-make sim_s25fl512s
-fusesoc --cores-root . run --build-root build --no-export --run --target sim_s25fl512s asylum:communication:SPI:3.0.0 --TESTS_LIST=quad_read,read
+make _sim_basic                  # build and elaboration (TESTS_LIST empty)
+fusesoc --cores-root . run --build-root build --no-export --run --target _sim_basic asylum:communication:SPI:3.0.0 --TESTS_LIST=quad,status,quad
+make _sim_s25fl512s
+fusesoc --cores-root . run --build-root build --no-export --run --target _sim_s25fl512s asylum:communication:SPI:3.0.0 --TESTS_LIST=quad_read,read
 ```
 
 or in the build directory of the target. `EXTRA_OPTIONS` replaces every generic set by the target: repeat the generics of the configuration, else their default values apply (`MODEL=m25p40`):
 
 ```bash
-cd build/asylum_communication_SPI_3.0.0/sim_s25fl512s-ghdl
+cd build/asylum_communication_SPI_3.0.0/_sim_s25fl512s-ghdl
 make run EXTRA_OPTIONS="-gTESTS_LIST=quad_read,read -gMODEL=s25fl512s"
 ```
 

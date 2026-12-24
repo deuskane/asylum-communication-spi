@@ -16,7 +16,7 @@
   },
   {
    "name": "SCLK",
-   "wave": "lp..|p..|p..|p..|p..|p..|p..|l"
+   "wave": "ln..|n..|n..|n..|n..|n..|n.l|."
   },
   {
    "name": "MOSI",

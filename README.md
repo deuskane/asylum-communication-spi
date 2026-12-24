@@ -9,7 +9,7 @@
 
 # SPI master
 
-**A small, readable SPI master in VHDL: single, dual, quad and octal lanes, command, TX and RX FIFOs, simulated with eight SPI flash models.**
+**A small, readable SPI master in VHDL: single, dual, quad and octal lanes, command, TX and RX FIFOs, simulated with eight SPI memory models.**
 
 Part of the [Asylum project](https://github.com/deuskane/asylum-project), a collection of small IP cores, written to be read and learned from.
 
@@ -117,7 +117,7 @@ Role of each lane:
 | 3 | HOLD# | HOLD# | data | data |
 | 4 to 7 | released | released | released | data |
 
-The most significant bit is on the highest data lane. With `HANDLE_HOLD_WP = false`, WP# and HOLD# are released: they need a pull-up on the board.
+The most significant bit is on the highest data lane. MOSI is released during the commands that send no byte, and while CS# is high. With `HANDLE_HOLD_WP = false`, WP# and HOLD# are released: they need a pull-up on the board.
 
 ### spi_master: SPI without registers
 
@@ -151,7 +151,7 @@ The most significant bit is on the highest data lane. With `HANDLE_HOLD_WP = fal
 | `NAME` | string | `""` | Instance name, visible in `sbi_tgt_o.info` |
 | `USER_DEFINE_PRESCALER` | boolean | none | `true`: software can write the ratio. `false`: fixed to `PRESCALER_RATIO` |
 | `PRESCALER_RATIO` | std_logic_vector(7 downto 0) | none | Prescaler ratio after reset: see [SCLK and CS#](#sclk-and-cs) |
-| `DEPTH_CMD`, `DEPTH_TX`, `DEPTH_RX` | positive | `1` | Depths of the command, TX and RX FIFOs, minimum 1 |
+| `DEPTH_CMD`, `DEPTH_TX`, `DEPTH_RX` | positive | `1` | Depths of the command, TX and RX FIFOs: a power of 2, 1 included |
 | `HANDLE_HOLD_WP` | boolean | `false` | `true`: WP# and HOLD# are driven high, except during quad and octal commands |
 | `CS_HIGH_MIN_CYCLES` | natural | `0` | Minimum CS# high time between two transactions, in clock cycles (tSHSL of the flash) |
 | `RX_LATE_SAMPLE` | boolean | `false` | `true`: sample the inputs half a SCLK period later: see [Input timing](#input-timing) |
@@ -223,7 +223,7 @@ START sets CS# low and enables the lanes, then waits for a byte to send if the c
 ![SPI modes](doc/SPI-modes.svg)
 
 - SCLK frequency: `f_sclk = f_clk / (2 x (ratio + 1))`. With a 100 MHz clock, `ratio = 4` gives 10 MHz.
-- SCLK stops for at least one period between two bytes. A byte takes at least 9 SCLK periods in single, 5 in dual, 3 in quad and 2 in octal.
+- SCLK stops for at least one period between two bytes. A byte takes at least 9 SCLK periods in single, 5 in dual, 3 in quad and 2 in octal, and up to 2 periods more when `ratio` is below 3.
 - CS# falls at least half a SCLK period before the first SCLK edge, and rises at least half a period after the last one.
 - Between two transactions, CS# stays high for at least one SCLK period, and at least `CS_HIGH_MIN_CYCLES` clock cycles. For example, a tSHSL of 100 ns at 50 MHz needs 5 cycles.
 
@@ -240,7 +240,7 @@ With `RX_LATE_SAMPLE = true`, `io_i` goes first through input registers: place t
 
 ### Enable, abort and loopback
 
-`cfg.spi_enable = 0` holds `spi_master` in reset. A transfer in progress is aborted: CS# goes high and SCLK goes to CPOL. The commands and TX bytes in the FIFOs, or written while disabled, are dropped, one per clock cycle. The bytes in the RX FIFO stay, but a received byte that waits for room in the RX FIFO is lost.
+`cfg.spi_enable = 0` holds `spi_master` in reset. A transfer in progress is aborted: CS# goes high and SCLK goes to CPOL. The commands and TX bytes in the FIFOs, or written while disabled, are dropped, one per clock cycle. The bytes in the RX FIFO stay, but the received bytes that wait for room in the RX FIFO (2 at most) are lost.
 
 `cfg.loopback = 1` connects MOSI to MISO inside the IP, in single mode only. CS#, SCLK and MOSI still move on the pads.
 
@@ -282,9 +282,9 @@ Add `0x40` to release CS# after the command. A CONFIG command of dummy bytes can
 > [!WARNING]
 > A read of an empty RX FIFO, or a write to a full TX or command FIFO, holds the bus, and the CPU, until the SPI master moves. `status` never blocks: read `data` only when `rx_empty = 0`, write `data` only when `tx_full = 0`, and write `cmd` only when `cmd_full = 0`.
 
-Software can also write ahead without polling, within these limits. Beyond them, the access never completes:
+Software can also write ahead without polling, within these limits. Beyond them, the access may never complete:
 
-- at most `DEPTH_TX` bytes before their command, and `DEPTH_CMD + 1` commands before their bytes;
+- at most `DEPTH_TX` bytes before their command, and `DEPTH_CMD + 1` commands before their bytes are written or read;
 - at most `DEPTH_TX + DEPTH_RX + 2` bytes of a full-duplex transfer before the first read of `data`. For a longer one, alternate the writes and the reads.
 
 ### Example
@@ -362,12 +362,12 @@ Scenarios of `tb_SPI`. `single` to `cs_high` run in the 4 SPI modes, with a diff
 | `cs_high` | CS# high time between two transactions queued back to back |
 | `keep` | KEEP command of 9 bytes; a dummy KEEP with `last` is not a STOP |
 | `loopback` | The received bytes are the sent bytes |
-| `disable` | `spi_enable = 0` during a transaction: abort, commands and TX bytes dropped |
-| `status` | FIFO flags and `busy`; master stopped by an empty TX FIFO, then by a full RX FIFO |
+| `disable` | `spi_enable = 0` during a transaction: abort; commands and TX bytes written while disabled are dropped |
+| `status` | FIFO flags and `busy`; master stopped by an empty TX FIFO (`sim_depth1_status` only), then by a full RX FIFO |
 
-[sim/models/tb_SPI.vhd](sim/models/tb_SPI.vhd) connects `sbi_SPI` to a flash model of [models/](models/), with `HANDLE_HOLD_WP = true`, and drives it with the SBI BFM. It also checks that WP# and HOLD# are high while CS# is high. `sim_s25fl512s_<name>` runs every scenario with the `s25fl512s` model. `sim_<model>` runs `read` and `fast_read` with `at25df161`, `cy15b104qs`, `cy15v104qs`, `m25p40`, `m45pe80`, `s25fl064p` and `s35hl256t`.
+[sim/models/tb_SPI.vhd](sim/models/tb_SPI.vhd) connects `sbi_SPI` to a memory model of [models/](models/) (6 flash, 2 F-RAM), with `HANDLE_HOLD_WP = true`, and drives it with the SBI BFM. It also checks that WP# and HOLD# are high while CS# is high. `sim_s25fl512s_<name>` runs every scenario with the `s25fl512s` model. `sim_<model>` runs `read` and `fast_read` with `at25df161`, `cy15b104qs`, `cy15v104qs`, `m25p40`, `m45pe80`, `s25fl064p` and `s35hl256t`.
 
-Scenarios of the flash models. `read` runs with `ratio = 2`, the others with `ratio = 0`:
+Scenarios of the memory models. `read` runs with `ratio = 2`, the others with `ratio = 0`:
 
 | Scenario | Checks |
 |----------|--------|
@@ -379,7 +379,7 @@ Scenarios of the flash models. `read` runs with `ratio = 2`, the others with `ra
 | `quad_io_read` | Quad enable, then Quad I/O Read (0xEB): address and data on 4 lanes |
 | `quad_io_read_cont` | Quad I/O Read in continuous mode: a second read without opcode |
 
-Not simulated: the octal mode and `USER_DEFINE_PRESCALER = false`, covered by the `lint_ghdl_synth_*` and `syn_*` targets only. `tb_SPI` was checked with RTL mutants: see [sim/README.md](sim/README.md). How to run the targets or a list of scenarios, and the CI: [verification flow](https://github.com/deuskane/asylum-project/blob/main/doc/verification.md).
+Not simulated: the octal mode and `USER_DEFINE_PRESCALER = false`, covered by the `lint_ghdl_synth_*` and `syn_*` targets only; the drop of the commands and bytes that wait in the FIFOs at an abort. `tb_SPI` was checked with RTL mutants: see [sim/README.md](sim/README.md). How to run the targets or a list of scenarios, and the CI: [verification flow](https://github.com/deuskane/asylum-project/blob/main/doc/verification.md).
 
 ## Dependencies and Related IPs
 
@@ -388,7 +388,7 @@ Not simulated: the octal mode and `USER_DEFINE_PRESCALER = false`, covered by th
 | `asylum:utils:generators` (>= 2.8.0) | [asylum-utils-generators](https://github.com/deuskane/asylum-utils-generators) | regtool and CSR blocks (`csr_reg`, `csr_ext`, `csr_fifo`); `ghdl_synth` and `yosys_synth` for the lint and syn targets |
 | `asylum:utils:pkg` (>= 1.10.0 for the testbenches) | [asylum-utils-pkg](https://github.com/deuskane/asylum-utils-pkg) | `sbi_pkg`, `math_pkg`, `string_pkg` |
 | `asylum:target:techmap` | [asylum-target-techmap](https://github.com/deuskane/asylum-target-techmap) | `iobuf` pads of the flash model testbench |
-| `fmf:memory:flash_nor` | [SPI_models.core](SPI_models.core), in this repository | SPI flash models |
+| `fmf:memory:flash_nor` | [SPI_models.core](SPI_models.core), in this repository | SPI flash and F-RAM models |
 | `bitvis:verification:uvvm` | [UVVM](https://github.com/UVVM/UVVM) | Verification library, SBI BFM |
 
 Used by [PicoSoC](https://github.com/deuskane/asylum-soc-picosoc). Other communication IPs: [I2C](https://github.com/deuskane/asylum-communication-i2c), [UART](https://github.com/deuskane/asylum-communication-uart). All the IPs: [asylum-project](https://github.com/deuskane/asylum-project).
@@ -397,4 +397,4 @@ Used by [PicoSoC](https://github.com/deuskane/asylum-soc-picosoc). Other communi
 
 Apache License 2.0, see [LICENSE](LICENSE).
 
-Exception: the SPI flash models in [models/](models/) come from the [Free Model Foundry](https://www.freemodelfoundry.com) and keep their own license, GPL-2.0 (see the header of each file). Only the flash model testbench uses them: they are not part of the IP.
+Exception: the SPI memory models in [models/](models/) come from the [Free Model Foundry](https://www.freemodelfoundry.com) and keep their own license, GPL-2.0 (see the header of each file). Only the flash model testbench uses them: they are not part of the IP.

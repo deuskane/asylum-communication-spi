@@ -6,7 +6,7 @@
 -- Author     : Mathieu Rosiere
 -- Company    : 
 -- Created    : 2025-05-17
--- Last update: 2026-01-17
+-- Last update: 2027-01-01
 -- Platform   : 
 -- Standard   : VHDL'93/02
 -------------------------------------------------------------------------------
@@ -18,6 +18,8 @@
 -- Revisions  :
 -- Date        Version  Author   Description
 -- 2025-05-17  0.1      mrosiere Created
+-- 2027-01-01  0.2      mrosiere Burst : SCLK does not stop between 2 bytes
+--                               when the next one is ready (issue #23)
 -------------------------------------------------------------------------------
 
 library IEEE;
@@ -144,6 +146,17 @@ architecture rtl of spi_master is
     signal cmd_size_r         : std_logic_vector(cmd_size_i'range);
     signal cnt_bit_off        : unsigned (3 downto 0);
 
+    -- Burst : the next byte follows without stopping SCLK
+    signal byte_end           : std_logic; -- Last edge of the byte in TRANSFER
+    signal byte_last          : std_logic; -- Last byte of the command
+    signal next_cmd_ok        : std_logic; -- Another byte in the command, or a KEEP command follows
+    signal next_tx_ok         : std_logic; -- Byte to send ready    (if needed)
+    signal next_rx_ok         : std_logic; -- Received byte can go  (if needed)
+    signal burst              : std_logic; -- Next byte starts on the last edge of this one
+    signal data_tx            : std_logic_vector(8-1 downto 0);
+    signal data_rx_next       : std_logic_vector(8-1 downto 0);
+    signal rx_push_r          : std_logic; -- Burst : the received byte has still to go in rx_tdata_r
+
     signal cycle_phase_r      : std_logic;
     signal cycle_posedge_r    : std_logic;
     signal cycle_negedge_r    : std_logic;
@@ -204,7 +217,41 @@ begin
                                           
   bit_sample       <= cycle_posedge_r;
   bit_shift        <= cycle_negedge_r;
-  
+
+  -----------------------------------------------------------------------------
+  -- Burst
+  -----------------------------------------------------------------------------
+  -- At the last edge of a byte, the next byte starts at once if everything is
+  -- ready: SCLK does not stop. Else the FSM goes through POSTAMBLE.
+  -- Example: CPHA = 0, single
+  --                       _____       _____       _____       _____
+  -- SCLK           \_____/     \_____/     \_____/     \_____/     \
+  -- MOSI           X   bit 1   X   bit 0   X   bit 7   X   bit 6   X
+  -- byte_end                               ^ bit 7 of the next byte is driven
+
+  byte_end         <= '1' when (cfg_cpha_i = '0' and bit_shift  = '1' and cnt_bit_r      = 8) or
+                               (cfg_cpha_i = '1' and bit_sample = '1' and cnt_bit_r_next = 8) else
+                      '0';
+
+  byte_last        <= '1' when cnt_byte_r = cmd_nb_bytes_r else
+                      '0';
+
+  -- Only a KEEP command can follow: same lanes and same directions
+  next_cmd_ok      <= not byte_last or (not cmd_tlast_r and cmd_tvalid_i and cmd_keep_i);
+  next_tx_ok       <= not cmd_enable_tx_r or tx_tvalid_i;
+  -- rx_tdata_r must be free for this byte before the next one fills data_rx_r
+  next_rx_ok       <= not cmd_enable_rx_r or (not rx_push_r and (not rx_tvalid_r or rx_tready_i));
+
+  burst            <= byte_end and next_cmd_ok and next_tx_ok and next_rx_ok;
+
+  -- Bits driven on the next shift edge
+  data_tx          <= tx_tdata_i when burst = '1' else
+                      data_tx_r;
+
+  -- RX register with the sampled bits
+  data_rx_next     <= rx_shift(data_rx_r, cmd_size_r, rx_miso_r, rx_io_r) when RX_LATE_SAMPLE = true else
+                      rx_shift(data_rx_r, cmd_size_r, miso     , io_i   );
+
   -----------------------------------------------------------------------------
   -- FSM
   -----------------------------------------------------------------------------
@@ -227,6 +274,7 @@ begin
       data_tx_r   <= (others => '0');
       rx_late_r   <= '0';
       rx_capture_r<= '0';
+      rx_push_r   <= '0';
       data_rx_r   <= (others => '0');
       rx_tdata_r  <= (others => '0');
       cs_high_cnt_r <= CS_HIGH_MIN_CYCLES;
@@ -361,7 +409,7 @@ begin
         -----------------------------------------------------------------------
         -- TRANSFERT State
         -- Send bit per bit the data (MSB First)
-        -- 
+        -- Stay in this state while the next byte is ready (burst)
         -----------------------------------------------------------------------
         when TRANSFER =>
           -- Bit Shift Phase
@@ -373,17 +421,17 @@ begin
             then
                 case cmd_size_r is
                 when SPI_CMD_SIZE_DUAL  =>
-                  io_o_r (1 downto 0) <= data_tx_r(7 downto 6);
-                  data_tx_r           <= data_tx_r(5 downto 0) & "00";
+                  io_o_r (1 downto 0) <= data_tx(7 downto 6);
+                  data_tx_r           <= data_tx(5 downto 0) & "00";
                 when SPI_CMD_SIZE_QUAD  =>
-                  io_o_r (3 downto 0) <= data_tx_r(7 downto 4);
-                  data_tx_r           <= data_tx_r(3 downto 0) & X"0";
+                  io_o_r (3 downto 0) <= data_tx(7 downto 4);
+                  data_tx_r           <= data_tx(3 downto 0) & X"0";
                 when SPI_CMD_SIZE_OCTAL =>
-                  io_o_r (7 downto 0) <= data_tx_r;
-                  data_tx_r           <= data_tx_r;
+                  io_o_r (7 downto 0) <= data_tx;
+                  data_tx_r           <= data_tx;
                 when others    => -- SPI_CMD_SIZE_SINGLE
-                  io_o_r (0)          <= data_tx_r(7);
-                  data_tx_r           <= data_tx_r(6 downto 0) & '0' ;
+                  io_o_r (0)          <= data_tx(7);
+                  data_tx_r           <= data_tx(6 downto 0) & '0' ;
                end case;
             end if;
             -- Special case:
@@ -394,13 +442,6 @@ begin
               sclk_r <= not sclk_r;
             end if;
 
-            -- If CPHA = 0, the clock is shifted and one edge is skipped.
-            if ((cfg_cpha_i = '0') and (cnt_bit_r = 8))
-            then
-              sclk_r  <= not sclk_r;
-              state_r <= POSTAMBLE;
-            end if;
-            
           end if;
           
           -- Bit Sample Phase
@@ -411,18 +452,41 @@ begin
             -- Data RX depends of the size
             if RX_LATE_SAMPLE = false
             then
-              data_rx_r <= rx_shift(data_rx_r, cmd_size_r, miso, io_i);
+              data_rx_r <= data_rx_next;
             else
               -- Sampled on the next shift edge
               rx_late_r <= '1';
             end if;
             cnt_bit_r <= cnt_bit_r_next;
+          end if;
 
-            if ((cfg_cpha_i = '1') and (cnt_bit_r_next = 8))
+          -- End of the byte
+          if (burst = '1')
+          then
+            -- Next byte at once. If CPHA = 0, its first bits are driven on
+            -- this edge, else on the next one.
+            cnt_bit_r   <= (others => '0');
+            tx_tready_r <= cmd_enable_tx_r;
+            rx_push_r   <= cmd_enable_rx_r;
+
+            if cfg_cpha_i = '1'
             then
-              state_r   <= POSTAMBLE;
+              data_tx_r <= data_tx;
             end if;
-            
+
+            if byte_last = '0'
+            then
+              cnt_byte_r     <= cnt_byte_r+1;
+            else
+              -- KEEP command
+              cnt_byte_r     <= (others => '0');
+              cmd_tready_r   <= '1';
+              cmd_tlast_r    <= cmd_tlast_i;
+              cmd_nb_bytes_r <= unsigned(cmd_nb_bytes_i);
+            end if;
+          elsif (byte_end = '1')
+          then
+            state_r <= POSTAMBLE;
           end if;
 
         -----------------------------------------------------------------------
@@ -443,7 +507,7 @@ begin
             end if;
 
             -- Last BYTE ?
-            if (cnt_byte_r = cmd_nb_bytes_r)
+            if (byte_last = '1')
             then
               cnt_byte_r   <= (others => '0');
 
@@ -503,11 +567,27 @@ begin
 
         if (rx_capture_r = '1')
         then
-          data_rx_r <= rx_shift(data_rx_r, cmd_size_r, rx_miso_r, rx_io_r);
+          data_rx_r <= data_rx_next;
         end if;
       else
         rx_late_r    <= '0';
         rx_capture_r <= '0';
+      end if;
+
+      -- Burst : push in fifo rx while the next byte starts. rx_tdata_r is free
+      -- (next_rx_ok).
+      if (rx_push_r = '1' and (RX_LATE_SAMPLE = false or rx_capture_r = '1'))
+      then
+        rx_push_r   <= '0';
+        rx_tvalid_r <= '1'; -- Valid
+
+        -- Late sampling : the last bits are still in the input registers
+        if RX_LATE_SAMPLE = true
+        then
+          rx_tdata_r <= data_rx_next;
+        else
+          rx_tdata_r <= data_rx_r;
+        end if;
       end if;
 
     end if;

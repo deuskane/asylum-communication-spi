@@ -31,9 +31,13 @@ CAPI=2:
 #                               (was natural, default 0 : no more depth 0),
 #                               generics DEPTH_* of tb_SPI basic, targets
 #                               sim_depth1_<test>
+# 2027-01-01  3.1.0    mrosiere Burst : SCLK does not stop between 2 bytes of a
+#                               command, nor before a KEEP command, when the
+#                               next byte is ready (issue #23) ;
+#                               scenarios burst and stall
 #-----------------------------------------------------------------------------
 
-name        : asylum:communication:SPI:3.0.0
+name        : asylum:communication:SPI:3.1.0
 description : SPI Module
 
 #=========================================
@@ -358,6 +362,26 @@ targets:
       - SLAVE_TV_NS=0
 
   #---------------------------------------
+  sim_basic_burst:
+  #---------------------------------------
+    << : *sim_basic
+    description     : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM) - SCLK does not stop between the bytes of a transaction (CONFIG then KEEP), single, dual, quad and octal, TX and RX, in the 4 modes
+    parameters      :
+      - TESTS_LIST=burst
+      - RX_LATE_SAMPLE=false
+      - SLAVE_TV_NS=0
+
+  #---------------------------------------
+  sim_basic_stall:
+  #---------------------------------------
+    << : *sim_basic
+    description     : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM) - SCLK stops in a burst, RX FIFO full or TX FIFO empty, no byte lost, single, dual, quad and octal, in the 4 modes
+    parameters      :
+      - TESTS_LIST=stall
+      - RX_LATE_SAMPLE=false
+      - SLAVE_TV_NS=0
+
+  #---------------------------------------
   sim_basic_keep:
   #---------------------------------------
     << : *sim_basic
@@ -403,7 +427,7 @@ targets:
     << : *sim_basic
     description     : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM) - RX_LATE_SAMPLE and a slave output valid time longer than half a SCLK period, every scenario
     parameters      :
-      - TESTS_LIST=reset_values,single,dual,quad,stop,cs_high,keep,loopback,disable,status
+      - TESTS_LIST=reset_values,single,dual,quad,stop,cs_high,burst,stall,keep,loopback,disable,status
       - RX_LATE_SAMPLE=true
       - SLAVE_TV_NS=25
 
@@ -458,6 +482,32 @@ targets:
     description     : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM), FIFO depths 1 - back to back transactions, each TX byte written before its command, CS# high time, in the 4 modes
     parameters      :
       - TESTS_LIST=cs_high
+      - RX_LATE_SAMPLE=false
+      - SLAVE_TV_NS=0
+      - DEPTH_CMD=1
+      - DEPTH_TX=1
+      - DEPTH_RX=1
+
+  #---------------------------------------
+  sim_depth1_burst:
+  #---------------------------------------
+    << : *sim_basic
+    description     : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM), FIFO depths 1 - SCLK does not stop between the bytes of a transaction (CONFIG then KEEP), single, TX and RX, in the 4 modes
+    parameters      :
+      - TESTS_LIST=burst
+      - RX_LATE_SAMPLE=false
+      - SLAVE_TV_NS=0
+      - DEPTH_CMD=1
+      - DEPTH_TX=1
+      - DEPTH_RX=1
+
+  #---------------------------------------
+  sim_depth1_stall:
+  #---------------------------------------
+    << : *sim_basic
+    description     : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM), FIFO depths 1 - SCLK stops in a burst, RX FIFO full or TX FIFO empty, no byte lost, single, dual, quad and octal, in the 4 modes
+    parameters      :
+      - TESTS_LIST=stall
       - RX_LATE_SAMPLE=false
       - SLAVE_TV_NS=0
       - DEPTH_CMD=1

@@ -28,6 +28,8 @@
 --                               before each scenario
 -- 2026-12-07  2.2      mrosiere Generics DEPTH_CMD / DEPTH_TX / DEPTH_RX
 --                               (were 4 / 8 / 8 in the DUT instance)
+-- 2027-01-01  2.3      mrosiere Slave model : longest SCLK period of the
+--                               transaction (scenario burst)
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -101,6 +103,7 @@ architecture sim of tb_SPI is
                                           slave_nb_trans => 0,
                                           slave_period   => 0 ns,
                                           slave_half     => 0 ns,
+                                          slave_per_max  => 0 ns,
                                           cs_high_last   => 0 ns);
   signal   pads            : pads_t;
 
@@ -204,6 +207,8 @@ begin
     variable v_t_lead1  : time;
     variable v_t_lead2  : time;
     variable v_t_trail1 : time;
+    variable v_t_lead   : time;  -- last leading edge
+    variable v_max      : time;  -- longest time between 2 leading edges
 
     procedure drive_next is
       variable v_byte : std_logic_vector(7 downto 0);
@@ -238,6 +243,7 @@ begin
     v_t_lead1  := 0 ns;
     v_t_lead2  := 0 ns;
     v_t_trail1 := 0 ns;
+    v_max      := 0 ns;
     v_mosi     := (others => (others => '0'));
 
     if tb_req.slave_cpha = '0' then
@@ -256,6 +262,8 @@ begin
           v_nb_lead := v_nb_lead + 1;
           if v_nb_lead = 1 then v_t_lead1 := now; end if;
           if v_nb_lead = 2 then v_t_lead2 := now; end if;
+          if v_nb_lead > 1 and now - v_t_lead > v_max then v_max := now - v_t_lead; end if;
+          v_t_lead  := now;
         else
           v_nb_trail := v_nb_trail + 1;
           if v_nb_trail = 1 then v_t_trail1 := now; end if;
@@ -287,6 +295,7 @@ begin
     tb_rsp.slave_nb_bytes <= v_byte_idx;
     tb_rsp.slave_period   <= v_t_lead2  - v_t_lead1;
     tb_rsp.slave_half     <= v_t_trail1 - v_t_lead1;
+    tb_rsp.slave_per_max  <= v_max;
     tb_rsp.slave_nb_trans <= tb_rsp.slave_nb_trans + 1;
   end process p_slave;
 

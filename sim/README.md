@@ -6,6 +6,7 @@
 ## Table of Contents
 
 1. [Mutants of the FIFO depth 1](#mutants-of-the-fifo-depth-1)
+2. [Mutants of the burst](#mutants-of-the-burst)
 
 ## Mutants of the FIFO depth 1
 
@@ -20,3 +21,22 @@ No `sim_basic_*` target kills these 4 mutants: this is why the `sim_depth1_*` ta
 
 `fifo_sync` ([asylum-component-fifo](https://github.com/deuskane/asylum-component-fifo)) is the
 FIFO of `data` and `cmd`.
+
+## Mutants of the burst
+
+Mutants of the decision to start the next byte without stopping SCLK, in `spi_master`. Targets run:
+`sim_basic_burst`, `_stall`, `_stop`, `_keep`, `_cs_high`, `_late`, `sim_depth1_burst`, `_stall` and
+`sim_s25fl512s_dual_io_read`. `sim_basic_late` runs every scenario with `RX_LATE_SAMPLE = true`.
+
+| Mutant | Killed by |
+|--------|-----------|
+| Never a burst | `sim_basic_burst`, `_late`, `sim_depth1_burst` |
+| No burst from a command to a KEEP | `sim_basic_burst`, `_late`, `sim_depth1_burst` |
+| Burst without a byte to send | `sim_basic_stall`, `_late`, `sim_depth1_stall` |
+| Burst without room for the received byte | `sim_basic_stall`, `_late`, `sim_depth1_stall` |
+| Burst while the previous received byte waits in the shift register | `sim_basic_late` |
+| Burst from a command to a CONFIG | `sim_s25fl512s_dual_io_read` |
+| Burst after a command with `last` | `sim_basic_cs_high`, `_late` |
+| Burst without a command in the command FIFO | `sim_basic_stop`, `_late`, `sim_s25fl512s_dual_io_read` |
+| `last` of the KEEP ignored | `sim_basic_burst`, `_stall`, `_keep`, `_late`, `sim_depth1_burst`, `_stall` |
+| Late sampling: received byte pushed without its last bits | `sim_basic_late` |

@@ -41,6 +41,7 @@ The protocol engine, without registers, is `spi_master`, which a design can use 
 - Single, dual, quad or octal lanes, chosen by each command
 - SCLK from `f_clk / 512` to `f_clk / 2`, set by a generic or by software
 - Commands of 1 to 64 bytes; CS# can stay low from one command to the next
+- Bursts: SCLK does not stop between two bytes when the FIFOs follow
 - For flashes: WP# and HOLD# held high when they are not data lanes, minimum CS# high time
 - Late sampling of the inputs, for slow pads or a fast SCLK
 - Internal loopback, for self-test
@@ -159,25 +160,25 @@ The most significant bit is on the highest data lane. MOSI is released during th
 
 ## Resources
 
-**SkyWater sky130, version 3.0.0**
+**SkyWater sky130, version 3.1.0**
 
 | Rule | Description | Objective | Area (µm²) | kGE | Fmax (MHz) |
 |---|---|---|---|---|---|
-| `syn_default` | `sbi_SPI` | speed<br>area | 5710<br>5609 | 1.52<br>1.49 | 500.2<br>401.9 |
-| `syn_sim_basic` | `sbi_SPI`, `PRESCALER_RATIO = x"0F"`, `DEPTH_CMD = 4`, `DEPTH_TX = 8`, `DEPTH_RX = 8` | speed<br>area | 12406<br>11572 | 3.31<br>3.08 | 481.3<br>371.3 |
-| `syn_sim_models` | `sbi_SPI`, `PRESCALER_RATIO = x"0F"`, `DEPTH_CMD = 4`, `DEPTH_TX = 4`, `DEPTH_RX = 4` | speed<br>area | 9100<br>8930 | 2.42<br>2.38 | 513.5<br>429.8 |
-| `syn_fixed_prescaler` | `sbi_SPI`, `USER_DEFINE_PRESCALER = false`, `PRESCALER_RATIO = x"0F"` | speed<br>area | 5534<br>5181 | 1.47<br>1.38 | 571.8<br>394.0 |
-| `syn_rx_late_sample` | `sbi_SPI`, `RX_LATE_SAMPLE = true` | speed<br>area | 6106<br>5878 | 1.63<br>1.57 | 489.3<br>404.5 |
+| `syn_default` | `sbi_SPI` | speed<br>area | 5994<br>5719 | 1.60<br>1.52 | 538.2<br>426.4 |
+| `syn_sim_basic` | `sbi_SPI`, `PRESCALER_RATIO = x"0F"`, `DEPTH_CMD = 4`, `DEPTH_TX = 8`, `DEPTH_RX = 8` | speed<br>area | 12536<br>11556 | 3.34<br>3.08 | 464.3<br>295.7 |
+| `syn_sim_models` | `sbi_SPI`, `PRESCALER_RATIO = x"0F"`, `DEPTH_CMD = 4`, `DEPTH_TX = 4`, `DEPTH_RX = 4` | speed<br>area | 9523<br>9114 | 2.54<br>2.43 | 476.2<br>368.4 |
+| `syn_fixed_prescaler` | `sbi_SPI`, `USER_DEFINE_PRESCALER = false`, `PRESCALER_RATIO = x"0F"` | speed<br>area | 5532<br>5349 | 1.47<br>1.43 | 516.5<br>399.1 |
+| `syn_rx_late_sample` | `sbi_SPI`, `RX_LATE_SAMPLE = true` | speed<br>area | 6292<br>6100 | 1.68<br>1.62 | 536.8<br>436.9 |
 
-**Lattice ECP5, version 3.0.0**
+**Lattice ECP5, version 3.1.0**
 
 | Rule | Description | Objective | LUT4 | FF | CCU2C | LUTRAM | MUX | BRAM | DSP | Fmax (MHz) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| `syn_default` | `sbi_SPI` | speed<br>area | 312<br>275 | 122<br>122 | 7<br>7 | 0<br>0 | 66<br>24 | 0<br>0 | 0<br>0 | 199.8<br>177.8 |
-| `syn_sim_basic` | `sbi_SPI`, `PRESCALER_RATIO = x"0F"`, `DEPTH_CMD = 4`, `DEPTH_TX = 8`, `DEPTH_RX = 8` | speed<br>area | 337<br>311 | 114<br>114 | 7<br>7 | 6<br>6 | 47<br>21 | 0<br>0 | 0<br>0 | 174.7<br>163.0 |
-| `syn_sim_models` | `sbi_SPI`, `PRESCALER_RATIO = x"0F"`, `DEPTH_CMD = 4`, `DEPTH_TX = 4`, `DEPTH_RX = 4` | speed<br>area | 325<br>302 | 110<br>110 | 7<br>7 | 6<br>6 | 46<br>21 | 0<br>0 | 0<br>0 | 168.3<br>167.3 |
-| `syn_fixed_prescaler` | `sbi_SPI`, `USER_DEFINE_PRESCALER = false`, `PRESCALER_RATIO = x"0F"` | speed<br>area | 302<br>257 | 114<br>114 | 7<br>7 | 0<br>0 | 68<br>21 | 0<br>0 | 0<br>0 | 208.1<br>193.3 |
-| `syn_rx_late_sample` | `sbi_SPI`, `RX_LATE_SAMPLE = true` | speed<br>area | 320<br>280 | 133<br>133 | 7<br>7 | 0<br>0 | 70<br>24 | 0<br>0 | 0<br>0 | 211.8<br>175.9 |
+| `syn_default` | `sbi_SPI` | speed<br>area | 321<br>294 | 118<br>118 | 7<br>7 | 0<br>0 | 47<br>25 | 0<br>0 | 0<br>0 | 194.3<br>158.3 |
+| `syn_sim_basic` | `sbi_SPI`, `PRESCALER_RATIO = x"0F"`, `DEPTH_CMD = 4`, `DEPTH_TX = 8`, `DEPTH_RX = 8` | speed<br>area | 379<br>335 | 110<br>110 | 7<br>7 | 6<br>6 | 62<br>27 | 0<br>0 | 0<br>0 | 162.1<br>142.0 |
+| `syn_sim_models` | `sbi_SPI`, `PRESCALER_RATIO = x"0F"`, `DEPTH_CMD = 4`, `DEPTH_TX = 4`, `DEPTH_RX = 4` | speed<br>area | 363<br>327 | 106<br>106 | 7<br>7 | 6<br>6 | 58<br>28 | 0<br>0 | 0<br>0 | 166.3<br>153.3 |
+| `syn_fixed_prescaler` | `sbi_SPI`, `USER_DEFINE_PRESCALER = false`, `PRESCALER_RATIO = x"0F"` | speed<br>area | 299<br>279 | 110<br>110 | 7<br>7 | 0<br>0 | 40<br>25 | 0<br>0 | 0<br>0 | 188.5<br>148.0 |
+| `syn_rx_late_sample` | `sbi_SPI`, `RX_LATE_SAMPLE = true` | speed<br>area | 351<br>319 | 129<br>129 | 7<br>7 | 0<br>0 | 51<br>27 | 0<br>0 | 0<br>0 | 168.7<br>157.1 |
 
 [How the figures are measured](https://github.com/deuskane/asylum-project/blob/main/doc/resources.md). When a row does not give them, `USER_DEFINE_PRESCALER = true` and `PRESCALER_RATIO = x"00"`. On ECP5, a FIFO deeper than 1 is in LUTRAM; every other FIFO is in flip-flops.
 
@@ -216,14 +217,16 @@ A transaction is the time when CS# is low. It is made of one or more commands:
 
 ![FSM of spi_master](doc/SPI-FSM.png)
 
-START sets CS# low and enables the lanes, then waits for a byte to send if the command needs one. POSTAMBLE gives the received byte to the RX FIFO, and waits if it is full.
+START sets CS# low and enables the lanes, then waits for a byte to send if the command needs one. TRANSFER continues with the next byte when it is ready (burst). Otherwise SCLK stops: POSTAMBLE gives the received byte to the RX FIFO, and waits if it is full.
 
 ### SCLK and CS#
 
 ![SPI modes](doc/SPI-modes.svg)
 
 - SCLK frequency: `f_sclk = f_clk / (2 x (ratio + 1))`. With a 100 MHz clock, `ratio = 4` gives 10 MHz.
-- SCLK stops for at least one period between two bytes. A byte takes at least 9 SCLK periods in single, 5 in dual, 3 in quad and 2 in octal, and up to 2 periods more when `ratio` is below 3.
+- **Burst**: SCLK does not stop between two bytes of a command, nor between a command and a KEEP. A byte takes 8 SCLK periods in single, 4 in dual, 2 in quad and 1 in octal.
+- A burst continues if, at the last SCLK edge of a byte, the next byte to send is in the TX FIFO, the received byte has room, and the KEEP is in the command FIFO. Otherwise SCLK stops, with CS# low, for at least one period, and up to 3 when `ratio` is below 3.
+- SCLK always stops before a CONFIG command. It also stops between some bytes received in octal with CPHA = 1, `ratio = 0` and `RX_LATE_SAMPLE = true`.
 - CS# falls at least half a SCLK period before the first SCLK edge, and rises at least half a period after the last one.
 - Between two transactions, CS# stays high for at least one SCLK period, and at least `CS_HIGH_MIN_CYCLES` clock cycles. For example, a tSHSL of 100 ns at 50 MHz needs 5 cycles.
 
@@ -348,9 +351,9 @@ void spi_flash_read(uint32_t addr, uint8_t *buf, int n)
 
 ## Design Verification
 
-[sim/basic/tb_SPI.vhd](sim/basic/tb_SPI.vhd) tests `sbi_SPI` with the SBI BFM and an SPI slave model, which checks MOSI and SCLK and drives MISO or the data lanes. `sim_basic_<name>` runs with FIFO depths 4 / 8 / 8 (command / TX / RX). `sim_basic_late` runs every scenario with `RX_LATE_SAMPLE = true` and a slave output valid time of 25 ns, longer than half a SCLK period at `ratio = 0`. `sim_depth1_<name>` runs with FIFOs of depth 1, without `dual`, `quad` and `loopback`.
+[sim/basic/tb_SPI.vhd](sim/basic/tb_SPI.vhd) tests `sbi_SPI` with the SBI BFM and an SPI slave model, which checks MOSI and SCLK and drives MISO or the data lanes. `sim_basic_<name>` runs with FIFO depths 4 / 8 / 8 (command / TX / RX). `sim_basic_late` runs every scenario with `RX_LATE_SAMPLE = true` and a slave output valid time of 25 ns, longer than half a SCLK period at `ratio = 0`. `sim_depth1_<name>` runs with FIFOs of depth 1, without `dual`, `quad` and `loopback`; `burst` is then in single only.
 
-Scenarios of `tb_SPI`. `single` to `cs_high` run in the 4 SPI modes, with a different `ratio` for each mode (0, 1, 2, 5):
+Scenarios of `tb_SPI`. `single` to `stall` run in the 4 SPI modes, with a different `ratio` for each mode (0, 1, 2, 5), or with `ratio` 0 and 1 in each mode for `burst` and `stall`:
 
 | Scenario | Checks |
 |----------|--------|
@@ -359,7 +362,9 @@ Scenarios of `tb_SPI`. `single` to `cs_high` run in the 4 SPI modes, with a diff
 | `dual` | 3 bytes sent, then 3 bytes received, on 2 lanes |
 | `quad` | 4 bytes sent, then 4 bytes received, on 4 lanes |
 | `stop` | CS# low and SCLK idle after commands without `last`, then a STOP |
-| `cs_high` | CS# high time between two transactions queued back to back |
+| `cs_high` | CS# high time between two transactions queued back to back, the second one started by a KEEP |
+| `burst` | SCLK does not stop in a transaction of 8 bytes (CONFIG, then KEEP), sent or received, on 1, 2, 4 and 8 lanes |
+| `stall` | RX FIFO full, then TX FIFO empty, in a burst: SCLK stops, no byte is lost, on 1, 2, 4 and 8 lanes |
 | `keep` | KEEP command of 9 bytes; a dummy KEEP with `last` is not a STOP |
 | `loopback` | The received bytes are the sent bytes |
 | `disable` | `spi_enable = 0` during a transaction: abort; commands and TX bytes written while disabled are dropped |
@@ -379,7 +384,7 @@ Scenarios of the memory models. `read` runs with `ratio = 2`, the others with `r
 | `quad_io_read` | Quad enable, then Quad I/O Read (0xEB): address and data on 4 lanes |
 | `quad_io_read_cont` | Quad I/O Read in continuous mode: a second read without opcode |
 
-Not simulated: the octal mode and `USER_DEFINE_PRESCALER = false`, covered by the `lint_ghdl_synth_*` and `syn_*` targets only; the drop of the commands and bytes that wait in the FIFOs at an abort. `tb_SPI` was checked with RTL mutants: see [sim/README.md](sim/README.md). How to run the targets or a list of scenarios, and the CI: [verification flow](https://github.com/deuskane/asylum-project/blob/main/doc/verification.md).
+Not simulated: `USER_DEFINE_PRESCALER = false`, covered by the `lint_ghdl_synth_*` and `syn_*` targets only; the drop of the commands and bytes that wait in the FIFOs at an abort. `tb_SPI` was checked with RTL mutants: see [sim/README.md](sim/README.md). How to run the targets or a list of scenarios, and the CI: [verification flow](https://github.com/deuskane/asylum-project/blob/main/doc/verification.md).
 
 ## Dependencies and Related IPs
 

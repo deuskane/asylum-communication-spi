@@ -15,6 +15,7 @@
 -- Revisions  :
 -- Date        Version  Author   Description
 -- 2026-11-20  1.0      mrosiere Created (helpers of the tb_SPI sequencer)
+-- 2027-01-01  1.1      mrosiere tb_rsp_t : slave_per_max
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -63,8 +64,8 @@ package tb_SPI_bfm_pkg is
   type tb_req_t is record
     slave_cpol     : std_logic;
     slave_cpha     : std_logic;
-    slave_lanes    : natural;                     -- 1 : single, 2 : dual, 4 : quad
-    slave_drive    : boolean;                     -- Drive MISO (single) or the lanes (dual/quad)
+    slave_lanes    : natural;                     -- 1 : single, 2 : dual, 4 : quad, 8 : octal
+    slave_drive    : boolean;                     -- Drive MISO (single) or the lanes (others)
     slave_miso     : byte_array_t(0 to C_NB_MAX-1);
   end record;
 
@@ -84,6 +85,7 @@ package tb_SPI_bfm_pkg is
     slave_nb_trans : natural;
     slave_period   : time;                        -- SCLK period (2 first leading edges)
     slave_half     : time;                        -- First leading to first trailing edge
+    slave_per_max  : time;                        -- Longest time between 2 leading edges
     cs_high_last   : time;                        -- Last CS# high time between 2 transactions
   end record;
 

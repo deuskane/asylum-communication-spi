@@ -8,6 +8,7 @@
 1. [Mutants of the FIFO depth 1](#mutants-of-the-fifo-depth-1)
 2. [Mutants of the burst](#mutants-of-the-burst)
 3. [Mutants of the interrupt](#mutants-of-the-interrupt)
+4. [Mutants of the chip selects](#mutants-of-the-chip-selects)
 
 ## Mutants of the FIFO depth 1
 
@@ -64,3 +65,19 @@ Mutants of `isr`, `imr` and `it_o`, in `sbi_SPI`. Targets run: `sim_basic_it_fif
 | One bit of `imr` enables every source | The 5 targets |
 | `it_o` from the sources instead of `isr` | `sim_basic_it_done`, `_it_mask`, `sim_depth1_it_fifo`, `_it_done` |
 | `isr` recorded only when unmasked | The 5 targets |
+
+## Mutants of the chip selects
+
+Mutants of `cs_b_o` and `cs_b_oe_o`, in `sbi_SPI`. Targets run: `sim_basic_chip_select`, `_single`,
+`_disable`, `_reset_values`, `_late` and `sim_m25p40`.
+
+| Mutant | Killed by |
+|--------|-----------|
+| Every CS# follows `spi_master` | `sim_basic_chip_select`, `_single`, `_disable`, `_late` |
+| `cfg.cs` ignored: always CS# 0 | `sim_basic_chip_select`, `_late` |
+| The two bits of `cfg.cs` swapped | `sim_basic_chip_select`, `_late` |
+| Bit 0 of `cfg.cs` ignored | `sim_basic_chip_select`, `_late` |
+| Bit 1 of `cfg.cs` ignored | `sim_basic_chip_select`, `_late` |
+| CS# 3 never low | `sim_basic_chip_select`, `_late` |
+| The other CS# low instead of high | The 5 `sim_basic_*` targets |
+| Output enable of the selected CS# only | `sim_basic_chip_select`, `_disable`, `_reset_values`, `_late` |

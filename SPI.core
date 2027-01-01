@@ -35,9 +35,13 @@ CAPI=2:
 #                               command, nor before a KEEP command, when the
 #                               next byte is ready (issue #23) ;
 #                               scenarios burst and stall
+# 2027-01-01  4.0.0    mrosiere Interruption : registers isr (0x0) and imr (0x1),
+#                               output it_o (issue #25). The other registers
+#                               move by 2, SPI_ADDR_WIDTH = 3 ; scenarios
+#                               it_fifo, it_done and it_mask
 #-----------------------------------------------------------------------------
 
-name        : asylum:communication:SPI:3.1.0
+name        : asylum:communication:SPI:4.0.0
 description : SPI Module
 
 #=========================================

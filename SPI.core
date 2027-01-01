@@ -35,9 +35,13 @@ CAPI=2:
 #                               command, nor before a KEEP command, when the
 #                               next byte is ready (issue #23) ;
 #                               scenarios burst and stall
+# 2027-01-01  4.0.0    mrosiere Interruption : registers isr (0x0) and imr (0x1),
+#                               output it_o (issue #25). The other registers
+#                               move by 2, SPI_ADDR_WIDTH = 3 ; scenarios
+#                               it_fifo, it_done and it_mask
 #-----------------------------------------------------------------------------
 
-name        : asylum:communication:SPI:3.1.0
+name        : asylum:communication:SPI:4.0.0
 description : SPI Module
 
 #=========================================
@@ -68,7 +72,10 @@ filesets:
     file_type    : vhdlSource
     logical_name : asylum
     depend       :
-      - ">=asylum:utils:generators:2.8.0"
+      # regtool : priority "hw" of isr
+      - ">=asylum:utils:generators:2.12.0"
+      # GIC_core : isr_set_o
+      - ">=asylum:system:GIC:3.0.0"
       - asylum:utils:pkg
 
   #---------------------------------------
@@ -98,6 +105,7 @@ filesets:
       - sim/basic/tb_SPI_reset_pkg.vhd
       - sim/basic/tb_SPI_modes_pkg.vhd
       - sim/basic/tb_SPI_cmd_pkg.vhd
+      - sim/basic/tb_SPI_it_pkg.vhd
       - sim/basic/tb_SPI_tests_pkg.vhd
       - sim/basic/tb_SPI.vhd
 #    logical_name : work
@@ -422,12 +430,42 @@ targets:
       - SLAVE_TV_NS=0
 
   #---------------------------------------
+  sim_basic_it_fifo:
+  #---------------------------------------
+    << : *sim_basic
+    description     : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM) - interrupts of the FIFO levels (isr, imr, it_o), TX FIFO empty / full, RX FIFO not empty / full
+    parameters      :
+      - TESTS_LIST=it_fifo
+      - RX_LATE_SAMPLE=false
+      - SLAVE_TV_NS=0
+
+  #---------------------------------------
+  sim_basic_it_done:
+  #---------------------------------------
+    << : *sim_basic
+    description     : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM) - interrupt of the end of the transaction, two commands, two queued transactions, abort
+    parameters      :
+      - TESTS_LIST=it_done
+      - RX_LATE_SAMPLE=false
+      - SLAVE_TV_NS=0
+
+  #---------------------------------------
+  sim_basic_it_mask:
+  #---------------------------------------
+    << : *sim_basic
+    description     : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM) - imr masks it_o but not isr, each source alone, isr cleared bit by bit
+    parameters      :
+      - TESTS_LIST=it_mask
+      - RX_LATE_SAMPLE=false
+      - SLAVE_TV_NS=0
+
+  #---------------------------------------
   sim_basic_late:
   #---------------------------------------
     << : *sim_basic
     description     : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM) - RX_LATE_SAMPLE and a slave output valid time longer than half a SCLK period, every scenario
     parameters      :
-      - TESTS_LIST=reset_values,single,dual,quad,stop,cs_high,burst,stall,keep,loopback,disable,status
+      - TESTS_LIST=reset_values,single,dual,quad,stop,cs_high,burst,stall,keep,loopback,disable,status,it_fifo,it_done,it_mask
       - RX_LATE_SAMPLE=true
       - SLAVE_TV_NS=25
 
@@ -435,7 +473,7 @@ targets:
   # tb_SPI basic with the minimum FIFO depths (DEPTH_CMD = DEPTH_TX =
   # DEPTH_RX = 1, the default of sbi_SPI) : one sim_depth1_<test> target
   # per scenario that depends on the FIFO depths (not dual, quad,
-  # loopback : same FIFO handshake as single)
+  # loopback : same FIFO handshake as single ; not it_mask)
   #---------------------------------------
   sim_depth1_reset_values:
   #---------------------------------------
@@ -547,6 +585,32 @@ targets:
     description     : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM), FIFO depths 1 - status flags and busy, TX FIFO full after 1 byte, master waiting for a TX byte, master stalled by a full RX FIFO
     parameters      :
       - TESTS_LIST=status
+      - RX_LATE_SAMPLE=false
+      - SLAVE_TV_NS=0
+      - DEPTH_CMD=1
+      - DEPTH_TX=1
+      - DEPTH_RX=1
+
+  #---------------------------------------
+  sim_depth1_it_fifo:
+  #---------------------------------------
+    << : *sim_basic
+    description     : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM), FIFO depths 1 - interrupts of the FIFO levels (isr, imr, it_o), TX FIFO empty / full, RX FIFO not empty / full
+    parameters      :
+      - TESTS_LIST=it_fifo
+      - RX_LATE_SAMPLE=false
+      - SLAVE_TV_NS=0
+      - DEPTH_CMD=1
+      - DEPTH_TX=1
+      - DEPTH_RX=1
+
+  #---------------------------------------
+  sim_depth1_it_done:
+  #---------------------------------------
+    << : *sim_basic
+    description     : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM), FIFO depths 1 - interrupt of the end of the transaction, two commands, two queued transactions, abort
+    parameters      :
+      - TESTS_LIST=it_done
       - RX_LATE_SAMPLE=false
       - SLAVE_TV_NS=0
       - DEPTH_CMD=1

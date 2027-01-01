@@ -34,8 +34,44 @@
 
     registers : [
         {
-            name         : "data",
+            name         : "isr",
+            priority     : "hw",
             address      : "x0",
+            desc         : "Interruption Status Register. Each source sets its bit, masked or not (imr only masks it_o), until software writes 1 to it. The bit of a level source still active stays at 1",
+            swaccess     : "rw1c",
+            hwaccess     : "rw",
+            hwtype       : "reg",
+
+            fields: [
+                {
+                    name: "value",
+                    bits: "4:0",
+                    desc: "0: interrupt is inactive, 1: interrupt is active. Sources : [0] TX FIFO empty, [1] TX FIFO full, [2] RX FIFO not empty, [3] RX FIFO full (levels), [4] end of the transaction : busy of status goes from 1 to 0 (event)"
+                },
+            ]
+        },
+
+        {
+            name         : "imr",
+            address      : "x1",
+            desc         : "Interruption Mask Register",
+            swaccess     : "rw",
+            hwaccess     : "ro",
+            hwtype       : "reg",
+
+            fields: [
+                {
+                    name: "enable",
+                    bits: "4:0",
+                    init: "x0",
+                    desc: "0: interrupt is disable, 1: interrupt is enable. Same bit mapping as isr"
+                },
+            ]
+        },
+
+        {
+            name         : "data",
+            address      : "x2",
             desc         : "Write : data to tansmit, Read : data to receive",
             swaccess     : "rw",
             hwaccess     : "rw",
@@ -59,7 +95,7 @@
 
         {
             name         : "cmd",
-            address      : "x1",
+            address      : "x3",
             desc         : "Command FIFO",
             swaccess     : "wo",
             hwaccess     : "ro",
@@ -134,7 +170,7 @@
 
 	{
             name         : "cfg",
-            address      : "x2",
+            address      : "x4",
             desc         : "SPI Configuration Register",
             swaccess     : "rw",
             hwaccess     : "ro",
@@ -171,7 +207,7 @@
 
 	{
             name         : "prescaler",
-            address      : "x3",
+            address      : "x5",
             desc         : "SPI Clock Prescaler. SCLK Frequency is CLK / 2*(prescaler+1)"
             swaccess     : "rw",
             hwaccess     : "ro",
@@ -190,7 +226,7 @@
 
 	{
             name         : "status",
-            address      : "x1",
+            address      : "x3",
             desc         : "SPI Status Register (read only, writes are ignored). data and cmd are blocking FIFO registers : check tx_full / cmd_full before a write and rx_empty before a read to never stall the bus"
             swaccess     : "ro",
             hwaccess     : "rw",

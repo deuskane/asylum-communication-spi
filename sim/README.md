@@ -7,6 +7,7 @@
 
 1. [Mutants of the FIFO depth 1](#mutants-of-the-fifo-depth-1)
 2. [Mutants of the burst](#mutants-of-the-burst)
+3. [Mutants of the interrupt](#mutants-of-the-interrupt)
 
 ## Mutants of the FIFO depth 1
 
@@ -40,3 +41,26 @@ Mutants of the decision to start the next byte without stopping SCLK, in `spi_ma
 | Burst without a command in the command FIFO | `sim_basic_stop`, `_late`, `sim_s25fl512s_dual_io_read` |
 | `last` of the KEEP ignored | `sim_basic_burst`, `_stall`, `_keep`, `_late`, `sim_depth1_burst`, `_stall` |
 | Late sampling: received byte pushed without its last bits | `sim_basic_late` |
+
+## Mutants of the interrupt
+
+Mutants of `isr`, `imr` and `it_o`, in `sbi_SPI`. Targets run: `sim_basic_it_fifo`, `_it_done`,
+`_it_mask`, `sim_depth1_it_fifo` and `_it_done`.
+
+| Mutant | Killed by |
+|--------|-----------|
+| End of the transaction: level instead of event | The 5 targets |
+| End of the transaction: at the start instead of the end | `sim_basic_it_done`, `sim_depth1_it_done` |
+| End of the transaction: never | `sim_basic_it_done`, `_it_mask`, `sim_depth1_it_done` |
+| End of the transaction: pending commands ignored | `sim_basic_it_done`, `sim_depth1_it_done` |
+| End of the transaction: lost at an abort with a command in the FIFO | `sim_basic_it_done`, `sim_depth1_it_done` |
+| TX FIFO empty and full swapped | The 5 targets |
+| TX FIFO empty from the command FIFO | `sim_basic_it_fifo`, `sim_depth1_it_fifo` |
+| TX FIFO full stuck at 0 | `sim_basic_it_fifo`, `_it_mask`, `sim_depth1_it_fifo` |
+| RX FIFO not empty inverted | The 5 targets |
+| RX FIFO not empty and full swapped | `sim_basic_it_fifo` |
+| RX FIFO full stuck at 0 | `sim_basic_it_fifo`, `_it_mask`, `sim_depth1_it_fifo` |
+| `imr` ignored | The 5 targets |
+| One bit of `imr` enables every source | The 5 targets |
+| `it_o` from the sources instead of `isr` | `sim_basic_it_done`, `_it_mask`, `sim_depth1_it_fifo`, `_it_done` |
+| `isr` recorded only when unmasked | The 5 targets |

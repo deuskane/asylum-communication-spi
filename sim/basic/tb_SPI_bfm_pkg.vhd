@@ -15,7 +15,7 @@
 -- Revisions  :
 -- Date        Version  Author   Description
 -- 2026-11-20  1.0      mrosiere Created (helpers of the tb_SPI sequencer)
--- 2027-01-01  1.1      mrosiere tb_rsp_t : slave_per_max
+-- 2027-01-01  1.1      mrosiere tb_rsp_t : slave_per_max ; pads_t : it
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -89,7 +89,7 @@ package tb_SPI_bfm_pkg is
     cs_high_last   : time;                        -- Last CS# high time between 2 transactions
   end record;
 
-  -- SPI pads seen by the scenarios : bus levels and DUT outputs
+  -- SPI pads and it_o seen by the scenarios : bus levels and DUT outputs
   type pads_t is record
     sclk           : std_logic;                   -- Bus
     cs_b           : std_logic;                   -- Bus
@@ -98,6 +98,7 @@ package tb_SPI_bfm_pkg is
     cs_b_o         : std_logic;
     cs_b_oe        : std_logic;
     io_oe          : std_logic_vector(8-1 downto 0);
+    it             : std_logic;                   -- it_o (not a pad)
   end record;
 
   -- Data patterns

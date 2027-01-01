@@ -8,11 +8,37 @@
 // Width       : 8
 
 //==================================
-// Register    : data
-// Description : Write : data to tansmit, Read : data to receive
+// Register    : isr
+// Description : Interruption Status Register. Each source sets its bit, masked or not (imr only masks it_o), until software writes 1 to it. The bit of a level source still active stays at 1
 // Address     : 0x0
 //==================================
-#define SPI_DATA 0x0
+#define SPI_ISR 0x0
+
+// Field       : isr.value
+// Description : 0: interrupt is inactive, 1: interrupt is active. Sources : [0] TX FIFO empty, [1] TX FIFO full, [2] RX FIFO not empty, [3] RX FIFO full (levels), [4] end of the transaction : busy of status goes from 1 to 0 (event)
+// Range       : [4:0]
+#define SPI_ISR_VALUE      0
+#define SPI_ISR_VALUE_MASK 31
+
+//==================================
+// Register    : imr
+// Description : Interruption Mask Register
+// Address     : 0x1
+//==================================
+#define SPI_IMR 0x1
+
+// Field       : imr.enable
+// Description : 0: interrupt is disable, 1: interrupt is enable. Same bit mapping as isr
+// Range       : [4:0]
+#define SPI_IMR_ENABLE      0
+#define SPI_IMR_ENABLE_MASK 31
+
+//==================================
+// Register    : data
+// Description : Write : data to tansmit, Read : data to receive
+// Address     : 0x2
+//==================================
+#define SPI_DATA 0x2
 
 // Field       : data.value
 // Description : Data TX or Data RX
@@ -23,9 +49,9 @@
 //==================================
 // Register    : cmd
 // Description : Command FIFO
-// Address     : 0x1
+// Address     : 0x3
 //==================================
-#define SPI_CMD 0x1
+#define SPI_CMD 0x3
 
 // Field       : cmd.nb_bytes
 // Description : Transfert Length in bytes (N+1)
@@ -126,9 +152,9 @@
 //==================================
 // Register    : cfg
 // Description : SPI Configuration Register
-// Address     : 0x2
+// Address     : 0x4
 //==================================
-#define SPI_CFG 0x2
+#define SPI_CFG 0x4
 
 // Field       : cfg.spi_enable
 // Description : 0 : SPI master is disabled (held in reset) : a transfer in progress is aborted, CS# is driven high and SCLK to CPOL, the pending commands and TX bytes are dropped (the RX bytes stay in the RX FIFO). 1 : SPI master is enabled
@@ -157,9 +183,9 @@
 //==================================
 // Register    : prescaler
 // Description : SPI Clock Prescaler. SCLK Frequency is CLK / 2*(prescaler+1)
-// Address     : 0x3
+// Address     : 0x5
 //==================================
-#define SPI_PRESCALER 0x3
+#define SPI_PRESCALER 0x5
 
 // Field       : prescaler.ratio
 // Description : Baud Tick Counter Max
@@ -170,9 +196,9 @@
 //==================================
 // Register    : status
 // Description : SPI Status Register (read only, writes are ignored). data and cmd are blocking FIFO registers : check tx_full / cmd_full before a write and rx_empty before a read to never stall the bus
-// Address     : 0x1
+// Address     : 0x3
 //==================================
-#define SPI_STATUS 0x1
+#define SPI_STATUS 0x3
 
 // Field       : status.tx_empty
 // Description : 1 : TX FIFO (data write) is empty
@@ -220,10 +246,12 @@
 // Structure SPI_t
 //----------------------------------
 typedef struct {
-  uint8_t data; // 0x0
-  uint8_t cmd_status; // 0x1
-  uint8_t cfg; // 0x2
-  uint8_t prescaler; // 0x3
+  uint8_t isr; // 0x0
+  uint8_t imr; // 0x1
+  uint8_t data; // 0x2
+  uint8_t cmd_status; // 0x3
+  uint8_t cfg; // 0x4
+  uint8_t prescaler; // 0x5
 } SPI_t;
 
 #endif // SPI_REGISTERS_H

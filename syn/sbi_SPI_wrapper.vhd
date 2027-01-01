@@ -20,6 +20,7 @@
 -- 2026-12-07  1.1      mrosiere DEPTH_CMD / DEPTH_TX / DEPTH_RX : positive,
 --                               default 1 (was 8 : syn_default and
 --                               lint_ghdl_synth_default now at depth 1)
+-- 2027-01-01  1.2      mrosiere it_o
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -58,7 +59,9 @@ entity sbi_SPI_wrapper is
     cs_b_oe_o  : out std_logic;
     io_o       : out std_logic_vector(8-1 downto 0);
     io_i       : in  std_logic_vector(8-1 downto 0);
-    io_oe_o    : out std_logic_vector(8-1 downto 0)
+    io_oe_o    : out std_logic_vector(8-1 downto 0);
+
+    it_o       : out std_logic
   );
 end entity sbi_SPI_wrapper;
 
@@ -91,7 +94,8 @@ begin
       cs_b_oe_o => cs_b_oe_o,
       io_o      => io_o,
       io_i      => io_i,
-      io_oe_o   => io_oe_o
+      io_oe_o   => io_oe_o,
+      it_o      => it_o
     );
 
 end architecture rtl;

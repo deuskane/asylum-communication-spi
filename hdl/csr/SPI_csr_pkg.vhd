@@ -16,19 +16,58 @@ package SPI_csr_pkg is
   --==================================
   -- Global Constants
   --==================================
-  constant SPI_ADDR_WIDTH : natural := 2;
+  constant SPI_ADDR_WIDTH : natural := 3;
   constant SPI_DATA_WIDTH : natural := 8;
+
+  --==================================
+  -- Register    : isr
+  -- Description : Interruption Status Register. Each source sets its bit, masked or not (imr only masks it_o), until software writes 1 to it. The bit of a level source still active stays at 1
+  -- Address     : 0x0
+  -- Width       : 5
+  -- Sw Access   : rw1c
+  -- Hw Access   : rw
+  -- Hw Type     : reg
+  --==================================
+  constant SPI_ISR : unsigned(SPI_ADDR_WIDTH-1 downto 0) := "000";
+
+  type SPI_isr_sw2hw_t is record
+    re    : std_logic; -- Software read
+    we    : std_logic; -- Software write
+    value : std_logic_vector(4 downto 0); -- 0: interrupt is inactive, 1: interrupt is active. Sources : [0] TX FIFO empty, [1] TX FIFO full, [2] RX FIFO not empty, [3] RX FIFO full (levels), [4] end of the transaction : busy of status goes from 1 to 0 (event)
+  end record SPI_isr_sw2hw_t;
+
+  type SPI_isr_hw2sw_t is record
+    we    : std_logic; -- Hardware write
+    value : std_logic_vector(4 downto 0); -- 0: interrupt is inactive, 1: interrupt is active. Sources : [0] TX FIFO empty, [1] TX FIFO full, [2] RX FIFO not empty, [3] RX FIFO full (levels), [4] end of the transaction : busy of status goes from 1 to 0 (event)
+  end record SPI_isr_hw2sw_t;
+
+  --==================================
+  -- Register    : imr
+  -- Description : Interruption Mask Register
+  -- Address     : 0x1
+  -- Width       : 5
+  -- Sw Access   : rw
+  -- Hw Access   : ro
+  -- Hw Type     : reg
+  --==================================
+  constant SPI_IMR : unsigned(SPI_ADDR_WIDTH-1 downto 0) := "001";
+
+  type SPI_imr_sw2hw_t is record
+    re     : std_logic; -- Software read
+    we     : std_logic; -- Software write
+    enable : std_logic_vector(4 downto 0); -- 0: interrupt is disable, 1: interrupt is enable. Same bit mapping as isr
+  end record SPI_imr_sw2hw_t;
 
   --==================================
   -- Register    : data
   -- Description : Write : data to tansmit, Read : data to receive
-  -- Address     : 0x0
+  -- Address     : 0x2
   -- Width       : 8
   -- Sw Access   : rw
   -- Hw Access   : rw
   -- Hw Type     : fifo
   --==================================
-  constant SPI_DATA : unsigned(SPI_ADDR_WIDTH-1 downto 0) := "00";
+  constant SPI_DATA : unsigned(SPI_ADDR_WIDTH-1 downto 0) := "010";
 
   type SPI_data_sw2hw_t is record
     ready       : std_logic; -- Software read
@@ -49,13 +88,13 @@ package SPI_csr_pkg is
   --==================================
   -- Register    : cmd
   -- Description : Command FIFO
-  -- Address     : 0x1
+  -- Address     : 0x3
   -- Width       : 8
   -- Sw Access   : wo
   -- Hw Access   : ro
   -- Hw Type     : fifo
   --==================================
-  constant SPI_CMD : unsigned(SPI_ADDR_WIDTH-1 downto 0) := "01";
+  constant SPI_CMD : unsigned(SPI_ADDR_WIDTH-1 downto 0) := "011";
 
   type SPI_cmd_sw2hw_t is record
     valid       : std_logic; -- Software write
@@ -124,13 +163,13 @@ package SPI_csr_pkg is
   --==================================
   -- Register    : cfg
   -- Description : SPI Configuration Register
-  -- Address     : 0x2
+  -- Address     : 0x4
   -- Width       : 4
   -- Sw Access   : rw
   -- Hw Access   : ro
   -- Hw Type     : reg
   --==================================
-  constant SPI_CFG : unsigned(SPI_ADDR_WIDTH-1 downto 0) := "10";
+  constant SPI_CFG : unsigned(SPI_ADDR_WIDTH-1 downto 0) := "100";
 
   type SPI_cfg_sw2hw_t is record
     re         : std_logic; -- Software read
@@ -144,13 +183,13 @@ package SPI_csr_pkg is
   --==================================
   -- Register    : prescaler
   -- Description : SPI Clock Prescaler. SCLK Frequency is CLK / 2*(prescaler+1)
-  -- Address     : 0x3
+  -- Address     : 0x5
   -- Width       : 8
   -- Sw Access   : rw
   -- Hw Access   : ro
   -- Hw Type     : reg
   --==================================
-  constant SPI_PRESCALER : unsigned(SPI_ADDR_WIDTH-1 downto 0) := "11";
+  constant SPI_PRESCALER : unsigned(SPI_ADDR_WIDTH-1 downto 0) := "101";
 
   type SPI_prescaler_sw2hw_t is record
     re    : std_logic; -- Software read
@@ -161,13 +200,13 @@ package SPI_csr_pkg is
   --==================================
   -- Register    : status
   -- Description : SPI Status Register (read only, writes are ignored). data and cmd are blocking FIFO registers : check tx_full / cmd_full before a write and rx_empty before a read to never stall the bus
-  -- Address     : 0x1
+  -- Address     : 0x3
   -- Width       : 7
   -- Sw Access   : ro
   -- Hw Access   : rw
   -- Hw Type     : ext
   --==================================
-  constant SPI_STATUS : unsigned(SPI_ADDR_WIDTH-1 downto 0) := "01";
+  constant SPI_STATUS : unsigned(SPI_ADDR_WIDTH-1 downto 0) := "011";
 
   type SPI_status_sw2hw_t is record
     re        : std_logic; -- Software read
@@ -196,6 +235,8 @@ package SPI_csr_pkg is
   --==================================
   -- Software to hardware
   type SPI_sw2hw_t is record
+    isr       : SPI_isr_sw2hw_t;
+    imr       : SPI_imr_sw2hw_t;
     data      : SPI_data_sw2hw_t;
     cmd       : SPI_cmd_sw2hw_t;
     cfg       : SPI_cfg_sw2hw_t;
@@ -205,6 +246,7 @@ package SPI_csr_pkg is
 
   -- Hardware to software
   type SPI_hw2sw_t is record
+    isr    : SPI_isr_hw2sw_t;
     data   : SPI_data_hw2sw_t;
     cmd    : SPI_cmd_hw2sw_t;
     status : SPI_status_hw2sw_t;

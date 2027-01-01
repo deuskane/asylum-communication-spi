@@ -31,7 +31,7 @@ Part of the [Asylum project](https://github.com/deuskane/asylum-project), a coll
 
 ## Overview
 
-This IP connects software to an SPI device, typically an SPI NOR flash. Software writes commands to a command FIFO: each one gives a number of bytes, a lane width, a direction, and whether CS# stays low. The bytes to send go through a TX FIFO and the received bytes through an RX FIFO. The IP has no interrupt: software polls a status register.
+This IP connects software to an SPI device, typically an SPI NOR flash. Software writes commands to a command FIFO: each one gives a number of bytes, a lane width, a direction, and whether CS# stays low. The bytes to send go through a TX FIFO and the received bytes through an RX FIFO. Software polls a status register, or uses the interrupt.
 
 The protocol engine, without registers, is `spi_master`, which a design can use alone with valid/ready interfaces.
 
@@ -45,7 +45,8 @@ The protocol engine, without registers, is `spi_master`, which a design can use 
 - For flashes: WP# and HOLD# held high when they are not data lanes, minimum CS# high time
 - Late sampling of the inputs, for slow pads or a fast SCLK
 - Internal loopback, for self-test
-- Five 8-bit registers on the SBI bus, with command, TX and RX FIFOs of configurable depth
+- One interrupt output, 5 sources: state of the TX and RX FIFOs, end of the transaction
+- Seven 8-bit registers on the SBI bus, with command, TX and RX FIFOs of configurable depth
 
 ## Block Diagram
 
@@ -73,7 +74,7 @@ use     asylum.spi_pkg.all;
     port map
     ( clk_i     => clk
      ,arst_b_i  => arst_b
-     ,sbi_ini_i => sbi_ini              -- 2 address bits, 8-bit data
+     ,sbi_ini_i => sbi_ini              -- 3 address bits, 8-bit data
      ,sbi_tgt_o => sbi_tgt
      ,sclk_o    => spi_sclk
      ,sclk_oe_o => open                 -- always 1
@@ -82,6 +83,7 @@ use     asylum.spi_pkg.all;
      ,io_o      => spi_io_out
      ,io_i      => spi_io_in
      ,io_oe_o   => spi_io_oe
+     ,it_o      => spi_it
     );
 
   -- Tri-state pads of a quad flash: MOSI, MISO, WP#, HOLD#
@@ -99,7 +101,7 @@ Top-level entity: **`sbi_SPI`** ([hdl/sbi_SPI.vhd](hdl/sbi_SPI.vhd)).
 |-------|------|-----------|------|-------------|
 | Clock, reset | `clk_i` | in | std_logic | Clock, the only clock of the IP |
 | | `arst_b_i` | in | std_logic | Asynchronous reset, active low |
-| Bus | `sbi_ini_i` | in | sbi_ini_t | SBI request: 2 address bits, 8-bit data |
+| Bus | `sbi_ini_i` | in | sbi_ini_t | SBI request: 3 address bits, 8-bit data |
 | | `sbi_tgt_o` | out | sbi_tgt_t | SBI response |
 | SPI | `sclk_o` | out | std_logic | SPI clock |
 | | `cs_b_o` | out | std_logic | Chip select, active low |
@@ -107,6 +109,7 @@ Top-level entity: **`sbi_SPI`** ([hdl/sbi_SPI.vhd](hdl/sbi_SPI.vhd)).
 | | `io_o` | out | std_logic_vector(7 downto 0) | Data lanes to the pads |
 | | `io_i` | in | std_logic_vector(7 downto 0) | Data lanes from the pads. No synchronizer: see [Input timing](#input-timing) |
 | | `io_oe_o` | out | std_logic_vector(7 downto 0) | One enable per lane. 1: drive the pad. 0: release it |
+| Interrupt | `it_o` | out | std_logic | OR of the `isr` bits enabled in `imr`, active high, level |
 
 Role of each lane:
 
@@ -160,25 +163,25 @@ The most significant bit is on the highest data lane. MOSI is released during th
 
 ## Resources
 
-**SkyWater sky130, version 3.1.0**
+**SkyWater sky130, version 4.0.0**
 
 | Rule | Description | Objective | Area (µm²) | kGE | Fmax (MHz) |
 |---|---|---|---|---|---|
-| `syn_default` | `sbi_SPI` | speed<br>area | 5994<br>5719 | 1.60<br>1.52 | 538.2<br>426.4 |
-| `syn_sim_basic` | `sbi_SPI`, `PRESCALER_RATIO = x"0F"`, `DEPTH_CMD = 4`, `DEPTH_TX = 8`, `DEPTH_RX = 8` | speed<br>area | 12536<br>11556 | 3.34<br>3.08 | 464.3<br>295.7 |
-| `syn_sim_models` | `sbi_SPI`, `PRESCALER_RATIO = x"0F"`, `DEPTH_CMD = 4`, `DEPTH_TX = 4`, `DEPTH_RX = 4` | speed<br>area | 9523<br>9114 | 2.54<br>2.43 | 476.2<br>368.4 |
-| `syn_fixed_prescaler` | `sbi_SPI`, `USER_DEFINE_PRESCALER = false`, `PRESCALER_RATIO = x"0F"` | speed<br>area | 5532<br>5349 | 1.47<br>1.43 | 516.5<br>399.1 |
-| `syn_rx_late_sample` | `sbi_SPI`, `RX_LATE_SAMPLE = true` | speed<br>area | 6292<br>6100 | 1.68<br>1.62 | 536.8<br>436.9 |
+| `syn_default` | `sbi_SPI` | speed<br>area | 6422<br>6279 | 1.71<br>1.67 | 477.7<br>413.2 |
+| `syn_sim_basic` | `sbi_SPI`, `PRESCALER_RATIO = x"0F"`, `DEPTH_CMD = 4`, `DEPTH_TX = 8`, `DEPTH_RX = 8` | speed<br>area | 13016<br>12174 | 3.47<br>3.24 | 453.4<br>310.9 |
+| `syn_sim_models` | `sbi_SPI`, `PRESCALER_RATIO = x"0F"`, `DEPTH_CMD = 4`, `DEPTH_TX = 4`, `DEPTH_RX = 4` | speed<br>area | 10107<br>9618 | 2.69<br>2.56 | 477.2<br>312.5 |
+| `syn_fixed_prescaler` | `sbi_SPI`, `USER_DEFINE_PRESCALER = false`, `PRESCALER_RATIO = x"0F"` | speed<br>area | 6017<br>5903 | 1.60<br>1.57 | 528.0<br>480.5 |
+| `syn_rx_late_sample` | `sbi_SPI`, `RX_LATE_SAMPLE = true` | speed<br>area | 6824<br>6635 | 1.82<br>1.77 | 498.4<br>424.2 |
 
-**Lattice ECP5, version 3.1.0**
+**Lattice ECP5, version 4.0.0**
 
 | Rule | Description | Objective | LUT4 | FF | CCU2C | LUTRAM | MUX | BRAM | DSP | Fmax (MHz) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| `syn_default` | `sbi_SPI` | speed<br>area | 321<br>294 | 118<br>118 | 7<br>7 | 0<br>0 | 47<br>25 | 0<br>0 | 0<br>0 | 194.3<br>158.3 |
-| `syn_sim_basic` | `sbi_SPI`, `PRESCALER_RATIO = x"0F"`, `DEPTH_CMD = 4`, `DEPTH_TX = 8`, `DEPTH_RX = 8` | speed<br>area | 379<br>335 | 110<br>110 | 7<br>7 | 6<br>6 | 62<br>27 | 0<br>0 | 0<br>0 | 162.1<br>142.0 |
-| `syn_sim_models` | `sbi_SPI`, `PRESCALER_RATIO = x"0F"`, `DEPTH_CMD = 4`, `DEPTH_TX = 4`, `DEPTH_RX = 4` | speed<br>area | 363<br>327 | 106<br>106 | 7<br>7 | 6<br>6 | 58<br>28 | 0<br>0 | 0<br>0 | 166.3<br>153.3 |
-| `syn_fixed_prescaler` | `sbi_SPI`, `USER_DEFINE_PRESCALER = false`, `PRESCALER_RATIO = x"0F"` | speed<br>area | 299<br>279 | 110<br>110 | 7<br>7 | 0<br>0 | 40<br>25 | 0<br>0 | 0<br>0 | 188.5<br>148.0 |
-| `syn_rx_late_sample` | `sbi_SPI`, `RX_LATE_SAMPLE = true` | speed<br>area | 351<br>319 | 129<br>129 | 7<br>7 | 0<br>0 | 51<br>27 | 0<br>0 | 0<br>0 | 168.7<br>157.1 |
+| `syn_default` | `sbi_SPI` | speed<br>area | 348<br>336 | 129<br>129 | 7<br>7 | 0<br>0 | 36<br>29 | 0<br>0 | 0<br>0 | 190.9<br>147.6 |
+| `syn_sim_basic` | `sbi_SPI`, `PRESCALER_RATIO = x"0F"`, `DEPTH_CMD = 4`, `DEPTH_TX = 8`, `DEPTH_RX = 8` | speed<br>area | 419<br>372 | 121<br>121 | 7<br>7 | 6<br>6 | 64<br>28 | 0<br>0 | 0<br>0 | 161.4<br>133.9 |
+| `syn_sim_models` | `sbi_SPI`, `PRESCALER_RATIO = x"0F"`, `DEPTH_CMD = 4`, `DEPTH_TX = 4`, `DEPTH_RX = 4` | speed<br>area | 403<br>364 | 117<br>117 | 7<br>7 | 6<br>6 | 59<br>31 | 0<br>0 | 0<br>0 | 168.1<br>145.4 |
+| `syn_fixed_prescaler` | `sbi_SPI`, `USER_DEFINE_PRESCALER = false`, `PRESCALER_RATIO = x"0F"` | speed<br>area | 333<br>315 | 121<br>121 | 7<br>7 | 0<br>0 | 41<br>23 | 0<br>0 | 0<br>0 | 184.9<br>153.8 |
+| `syn_rx_late_sample` | `sbi_SPI`, `RX_LATE_SAMPLE = true` | speed<br>area | 373<br>358 | 140<br>140 | 7<br>7 | 0<br>0 | 41<br>30 | 0<br>0 | 0<br>0 | 179.9<br>148.6 |
 
 [How the figures are measured](https://github.com/deuskane/asylum-project/blob/main/doc/resources.md). When a row does not give them, `USER_DEFINE_PRESCALER = true` and `PRESCALER_RATIO = x"00"`. On ECP5, a FIFO deeper than 1 is in LUTRAM; every other FIFO is in flip-flops.
 
@@ -186,7 +189,7 @@ The most significant bit is on the highest data lane. MOSI is released during th
 
 | File | Unit | Role |
 |------|------|------|
-| [hdl/sbi_SPI.vhd](hdl/sbi_SPI.vhd) | `sbi_SPI` | Top level: register bank, command decoder, `spi_master` |
+| [hdl/sbi_SPI.vhd](hdl/sbi_SPI.vhd) | `sbi_SPI` | Top level: register bank, command decoder, `spi_master`, interrupt |
 | [hdl/spi_master.vhd](hdl/spi_master.vhd) | `spi_master` | Protocol engine: prescaler, FSM, shift registers |
 | [hdl/spi_pkg.vhd](hdl/spi_pkg.vhd) | `spi_pkg` | Components, lane numbers (`SPI_IO_MOSI`, `SPI_IO_MISO`, `SPI_IO_WP_B`, `SPI_IO_HOLD_B`) |
 | `hdl/csr/SPI_csr.vhd` | `SPI_registers` | Register bank and FIFOs, generated by regtool from [hdl/csr/SPI.hjson](hdl/csr/SPI.hjson) |
@@ -247,9 +250,25 @@ With `RX_LATE_SAMPLE = true`, `io_i` goes first through input registers: place t
 
 `cfg.loopback = 1` connects MOSI to MISO inside the IP, in single mode only. CS#, SCLK and MOSI still move on the pads.
 
+### Interrupts
+
+| Bit | Source | Kind |
+|-----|--------|------|
+| 0 | TX FIFO empty | level |
+| 1 | TX FIFO full | level |
+| 2 | RX FIFO not empty | level |
+| 3 | RX FIFO full | level |
+| 4 | End of the transaction: `status.busy` goes from 1 to 0 | event |
+
+An active source sets its `isr` bit, even when masked. `it_o = OR(isr and imr)`. Software clears a bit by writing 1. The bit of a level stays set while its source is active.
+
+TX FIFO empty rises when the last byte leaves the FIFO, before it is sent: an interrupt handler can write the next bytes in time, and masks this bit when it has nothing to send.
+
+The end of the transaction comes when CS# is high and no command is pending: once for several transactions queued back to back. An abort also sets this bit.
+
 ## Registers
 
-Five 8-bit registers: `data` (0x0), `cmd` (0x1, write), `status` (0x1, read), `cfg` (0x2), `prescaler` (0x3). `prescaler` exists only with `USER_DEFINE_PRESCALER = true`. After reset, `cfg` is 0: the IP is disabled, in mode 0.
+Seven 8-bit registers: `isr` (0x0), `imr` (0x1), `data` (0x2), `cmd` (0x3, write), `status` (0x3, read), `cfg` (0x4), `prescaler` (0x5). `prescaler` exists only with `USER_DEFINE_PRESCALER = true`. After reset, `cfg` is 0: the IP is disabled, in mode 0.
 
 - Documentation: **[hdl/csr/SPI_csr.md](hdl/csr/SPI_csr.md)**
 - C header: [hdl/csr/SPI_csr.h](hdl/csr/SPI_csr.h)
@@ -262,12 +281,15 @@ Initialization:
 1. Write `cfg` with `spi_enable = 0` and the mode (`cpol`, `cpha`, `loopback`): SCLK goes to its idle level. Wait `max(DEPTH_CMD, DEPTH_TX)` clock cycles if the FIFOs may hold old commands or bytes.
 2. Write `prescaler`: see [SCLK and CS#](#sclk-and-cs).
 3. Write `cfg` again, with `spi_enable = 1`.
+4. To use the interrupt, write `isr = 0x1F` to clear the old events, then `imr`.
 
 Transfer:
 
 1. For each command, write it to `cmd`, then write the bytes it sends to `data`.
 2. Read each received byte from `data` when `status.rx_empty = 0`.
 3. Wait for `status.busy = 0`: every command is done and CS# is high.
+
+With the interrupt, unmask bit 2 of `imr` for step 2 and bit 4 for step 3. In the handler, for bit 2, read `data` until `status.rx_empty = 1`, then clear the bit. For bit 4, clear the bit first, then start the next transfer.
 
 Change `cfg` and `prescaler` only when `status.busy = 0` and every received byte is read. To abort a transfer, start again from step 1 of the initialization, then read `data` until `status.rx_empty = 1`.
 
@@ -351,13 +373,13 @@ void spi_flash_read(uint32_t addr, uint8_t *buf, int n)
 
 ## Design Verification
 
-[sim/basic/tb_SPI.vhd](sim/basic/tb_SPI.vhd) tests `sbi_SPI` with the SBI BFM and an SPI slave model, which checks MOSI and SCLK and drives MISO or the data lanes. `sim_basic_<name>` runs with FIFO depths 4 / 8 / 8 (command / TX / RX). `sim_basic_late` runs every scenario with `RX_LATE_SAMPLE = true` and a slave output valid time of 25 ns, longer than half a SCLK period at `ratio = 0`. `sim_depth1_<name>` runs with FIFOs of depth 1, without `dual`, `quad` and `loopback`; `burst` is then in single only.
+[sim/basic/tb_SPI.vhd](sim/basic/tb_SPI.vhd) tests `sbi_SPI` with the SBI BFM and an SPI slave model, which checks MOSI and SCLK and drives MISO or the data lanes. `sim_basic_<name>` runs with FIFO depths 4 / 8 / 8 (command / TX / RX). `sim_basic_late` runs every scenario with `RX_LATE_SAMPLE = true` and a slave output valid time of 25 ns, longer than half a SCLK period at `ratio = 0`. `sim_depth1_<name>` runs with FIFOs of depth 1, without `dual`, `quad`, `loopback` and `it_mask`; `burst` is then in single only.
 
 Scenarios of `tb_SPI`. `single` to `stall` run in the 4 SPI modes, with a different `ratio` for each mode (0, 1, 2, 5), or with `ratio` 0 and 1 in each mode for `burst` and `stall`:
 
 | Scenario | Checks |
 |----------|--------|
-| `reset_values` | Reset values of the registers; CS# high, SCLK low, data lanes released |
+| `reset_values` | Reset values of the registers; CS# high, SCLK low, data lanes released, no interrupt |
 | `single` | Full duplex, 1 and 4 bytes: MOSI, MISO, SCLK period and half period |
 | `dual` | 3 bytes sent, then 3 bytes received, on 2 lanes |
 | `quad` | 4 bytes sent, then 4 bytes received, on 4 lanes |
@@ -369,6 +391,9 @@ Scenarios of `tb_SPI`. `single` to `stall` run in the 4 SPI modes, with a differ
 | `loopback` | The received bytes are the sent bytes |
 | `disable` | `spi_enable = 0` during a transaction: abort; commands and TX bytes written while disabled are dropped |
 | `status` | FIFO flags and `busy`; master stopped by an empty TX FIFO (`sim_depth1_status` only), then by a full RX FIFO |
+| `it_fifo` | Bits 0 to 3 of `isr` follow the TX and RX FIFOs; a level cannot be cleared while it is active |
+| `it_done` | One event, at the end: after two commands, after two queued transactions, and after an abort with a command in the FIFO |
+| `it_mask` | `imr` masks `it_o` but not `isr`; each source alone; each `isr` bit is cleared alone |
 
 [sim/models/tb_SPI.vhd](sim/models/tb_SPI.vhd) connects `sbi_SPI` to a memory model of [models/](models/) (6 flash, 2 F-RAM), with `HANDLE_HOLD_WP = true`, and drives it with the SBI BFM. It also checks that WP# and HOLD# are high while CS# is high. `sim_s25fl512s_<name>` runs every scenario with the `s25fl512s` model. `sim_<model>` runs `read` and `fast_read` with `at25df161`, `cy15b104qs`, `cy15v104qs`, `m25p40`, `m45pe80`, `s25fl064p` and `s35hl256t`.
 
@@ -384,14 +409,15 @@ Scenarios of the memory models. `read` runs with `ratio = 2`, the others with `r
 | `quad_io_read` | Quad enable, then Quad I/O Read (0xEB): address and data on 4 lanes |
 | `quad_io_read_cont` | Quad I/O Read in continuous mode: a second read without opcode |
 
-Not simulated: `USER_DEFINE_PRESCALER = false`, covered by the `lint_ghdl_synth_*` and `syn_*` targets only; the drop of the commands and bytes that wait in the FIFOs at an abort. `tb_SPI` was checked with RTL mutants: see [sim/README.md](sim/README.md). How to run the targets or a list of scenarios, and the CI: [verification flow](https://github.com/deuskane/asylum-project/blob/main/doc/verification.md).
+Not simulated: `USER_DEFINE_PRESCALER = false`, covered by the `lint_ghdl_synth_*` and `syn_*` targets only; the drop of the bytes that wait in the TX FIFO at an abort. `tb_SPI` was checked with RTL mutants: see [sim/README.md](sim/README.md). How to run the targets or a list of scenarios, and the CI: [verification flow](https://github.com/deuskane/asylum-project/blob/main/doc/verification.md).
 
 ## Dependencies and Related IPs
 
 | Core | Repository | Purpose |
 |------|------------|---------|
-| `asylum:utils:generators` (>= 2.8.0) | [asylum-utils-generators](https://github.com/deuskane/asylum-utils-generators) | regtool and CSR blocks (`csr_reg`, `csr_ext`, `csr_fifo`); `ghdl_synth` and `yosys_synth` for the lint and syn targets |
+| `asylum:utils:generators` (>= 2.12.0) | [asylum-utils-generators](https://github.com/deuskane/asylum-utils-generators) | regtool and CSR blocks (`csr_reg`, `csr_ext`, `csr_fifo`); `ghdl_synth` and `yosys_synth` for the lint and syn targets |
 | `asylum:utils:pkg` (>= 1.10.0 for the testbenches) | [asylum-utils-pkg](https://github.com/deuskane/asylum-utils-pkg) | `sbi_pkg`, `math_pkg`, `string_pkg` |
+| `asylum:system:GIC` (>= 3.0.0) | [asylum-system-gic](https://github.com/deuskane/asylum-system-gic) | `GIC_core`: `isr`, `imr`, `it_o` |
 | `asylum:target:techmap` | [asylum-target-techmap](https://github.com/deuskane/asylum-target-techmap) | `iobuf` pads of the flash model testbench |
 | `fmf:memory:flash_nor` | [SPI_models.core](SPI_models.core), in this repository | SPI flash and F-RAM models |
 | `bitvis:verification:uvvm` | [UVVM](https://github.com/UVVM/UVVM) | Verification library, SBI BFM |

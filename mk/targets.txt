@@ -12,6 +12,9 @@ sim_basic_burst                 : Simulation of sbi_SPI with the SPI slave model
 sim_basic_cs_high               : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM) - back to back transactions, CS# high time, in the 4 modes
 sim_basic_disable               : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM) - abort by spi_enable = 0, commands dropped while disabled
 sim_basic_dual                  : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM) - dual TX and RX in the 4 modes
+sim_basic_it_done               : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM) - interrupt of the end of the transaction, two commands, two queued transactions, abort
+sim_basic_it_fifo               : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM) - interrupts of the FIFO levels (isr, imr, it_o), TX FIFO empty / full, RX FIFO not empty / full
+sim_basic_it_mask               : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM) - imr masks it_o but not isr, each source alone, isr cleared bit by bit
 sim_basic_keep                  : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM) - KEEP command mode
 sim_basic_late                  : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM) - RX_LATE_SAMPLE and a slave output valid time longer than half a SCLK period, every scenario
 sim_basic_loopback              : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM) - loopback
@@ -26,6 +29,8 @@ sim_cy15v104qs                  : Simulation of sbi_SPI with the cy15v104qs flas
 sim_depth1_burst                : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM), FIFO depths 1 - SCLK does not stop between the bytes of a transaction (CONFIG then KEEP), single, TX and RX, in the 4 modes
 sim_depth1_cs_high              : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM), FIFO depths 1 - back to back transactions, each TX byte written before its command, CS# high time, in the 4 modes
 sim_depth1_disable              : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM), FIFO depths 1 - abort by spi_enable = 0, commands dropped while disabled
+sim_depth1_it_done              : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM), FIFO depths 1 - interrupt of the end of the transaction, two commands, two queued transactions, abort
+sim_depth1_it_fifo              : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM), FIFO depths 1 - interrupts of the FIFO levels (isr, imr, it_o), TX FIFO empty / full, RX FIFO not empty / full
 sim_depth1_keep                 : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM), FIFO depths 1 - KEEP command mode
 sim_depth1_reset_values         : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM), FIFO depths 1 - reset values, pads driven by the master in reset
 sim_depth1_single               : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM), FIFO depths 1 - single full duplex 1 and 4 bytes in the 4 modes, TX writes and RX reads alternate

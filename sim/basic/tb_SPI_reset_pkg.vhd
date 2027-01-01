@@ -17,6 +17,7 @@
 -- Revisions  :
 -- Date        Version  Author   Description
 -- 2026-11-20  1.0      mrosiere Created (split of tb_SPI)
+-- 2027-01-01  1.1      mrosiere reset_values : isr, imr and it_o
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -36,7 +37,7 @@ use     work.tb_SPI_bfm_pkg.all;
 
 package tb_SPI_reset_pkg is
 
-  -- Reset values of cfg, status and prescaler; spi_enable = 0 : CS# and SCLK
+  -- Reset values of isr, imr, cfg, status and prescaler; spi_enable = 0 : CS# and SCLK
   -- pads driven (CS# high, SCLK at CPOL), IO pads disabled
   procedure test_reset_values
     (signal   clk      : in    std_logic
@@ -64,6 +65,8 @@ package body tb_SPI_reset_pkg is
     ;signal   pads     : in    pads_t
     ) is
   begin
+    check_reg(SPI_ISR      , x"01"          , "Reset value isr (TX FIFO empty)"                   , clk, sbi_if);
+    check_reg(SPI_IMR      , x"00"          , "Reset value imr"                                    , clk, sbi_if);
     check_reg(SPI_CFG      , x"00"          , "Reset value cfg"                                    , clk, sbi_if);
     check_reg(SPI_STATUS   , x"15"          , "Reset value status (tx_empty, rx_empty, cmd_empty)", clk, sbi_if);
     check_reg(SPI_PRESCALER, C_PRESCALER_RST, "Reset value prescaler (PRESCALER_RATIO)"           , clk, sbi_if);
@@ -72,6 +75,7 @@ package body tb_SPI_reset_pkg is
     check_value(pads.sclk_oe, '1'  , ERROR, "spi_enable=0 : SCLK pad enabled (master in reset)", C_TB_SCOPE);
     check_value(pads.sclk_o , '0'  , ERROR, "spi_enable=0 : SCLK driven to CPOL (0)"           , C_TB_SCOPE);
     check_value(pads.io_oe  , x"00", ERROR, "spi_enable=0 : IO pads disabled"                  , C_TB_SCOPE);
+    check_value(pads.it     , '0'  , ERROR, "No interrupt after the reset"                     , C_TB_SCOPE);
   end procedure;
 
   procedure test_disable

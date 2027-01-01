@@ -87,6 +87,7 @@ architecture sim of tb_SPI is
   signal   io_o            : std_logic_vector(8-1 downto 0);
   signal   io_i            : std_logic_vector(8-1 downto 0);
   signal   io_oe_o         : std_logic_vector(8-1 downto 0);
+  signal   it_o            : std_logic;
 
   -- SPI bus (with pull-up)
   signal   sclk            : std_logic;
@@ -138,6 +139,7 @@ begin
      ,io_o       => io_o
      ,io_i       => io_i
      ,io_oe_o    => io_oe_o
+     ,it_o       => it_o
     );
 
   sbi_ini.cs                              <= sbi_if.cs;
@@ -169,6 +171,7 @@ begin
             ,cs_b_o  => cs_b_o
             ,cs_b_oe => cs_b_oe_o
             ,io_oe   => io_oe_o
+            ,it      => it_o
             );
 
   -----------------------------------------------------------------------------

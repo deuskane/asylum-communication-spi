@@ -31,9 +31,13 @@ CAPI=2:
 #                               (was natural, default 0 : no more depth 0),
 #                               generics DEPTH_* of tb_SPI basic, targets
 #                               sim_depth1_<test>
+# 2027-01-01  3.1.0    mrosiere Burst : SCLK does not stop between 2 bytes of a
+#                               command, nor before a KEEP command, when the
+#                               next byte is ready (issue #23) ;
+#                               scenarios burst and stall
 #-----------------------------------------------------------------------------
 
-name        : asylum:communication:SPI:3.0.0
+name        : asylum:communication:SPI:3.1.0
 description : SPI Module
 
 #=========================================

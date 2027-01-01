@@ -196,12 +196,11 @@
                     bits: "3",
                     desc: "0 : MISO is connected to SPI MISO, 1 MISO is connected to MOSI"
                 },
-                
-                //{
-                //    name: "cs",
-                //    bits: "7:4",
-                //    desc: "Chip Select"
-                //},
+                {
+                    name: "cs",
+                    bits: "5:4",
+                    desc: "Chip Select : number (0 to 3) of the CS# used by the transactions, the other CS# stay high. Change it only when busy of status is 0"
+                },
             ]
         },
 

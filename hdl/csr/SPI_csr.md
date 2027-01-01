@@ -66,6 +66,9 @@ Clock Phase
 ### [3:3] loopback
 0 : MISO is connected to SPI MISO, 1 MISO is connected to MOSI
 
+### [5:4] cs
+Chip Select : number (0 to 3) of the CS# used by the transactions, the other CS# stay high. Change it only when busy of status is 0
+
 ## 0x5 prescaler
 SPI Clock Prescaler. SCLK Frequency is CLK / 2*(prescaler+1)
 

@@ -180,6 +180,12 @@
 #define SPI_CFG_LOOPBACK      3
 #define SPI_CFG_LOOPBACK_MASK 1
 
+// Field       : cfg.cs
+// Description : Chip Select : number (0 to 3) of the CS# used by the transactions, the other CS# stay high. Change it only when busy of status is 0
+// Range       : [5:4]
+#define SPI_CFG_CS      4
+#define SPI_CFG_CS_MASK 3
+
 //==================================
 // Register    : prescaler
 // Description : SPI Clock Prescaler. SCLK Frequency is CLK / 2*(prescaler+1)

@@ -17,7 +17,8 @@
 -- 2026-11-20  1.0      mrosiere Created (split of tb_SPI)
 -- 2026-12-07  1.1      mrosiere FIFO depths depth_cmd / depth_tx / depth_rx
 --                               given to the scenarios single and status
--- 2027-01-01  1.2      mrosiere burst, stall, it_fifo, it_done, it_mask
+-- 2027-01-01  1.2      mrosiere burst, stall, chip_select, it_fifo, it_done,
+--                               it_mask
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -42,7 +43,7 @@ use     work.tb_SPI_it_pkg.all;
 package tb_SPI_tests_pkg is
 
   -- Names of the scenarios (valid items of TESTS_LIST)
-  constant C_TESTS : string := "reset_values,single,dual,quad,stop,cs_high,burst,stall,keep,loopback,disable,status,it_fifo,it_done,it_mask";
+  constant C_TESTS : string := "reset_values,single,dual,quad,stop,cs_high,burst,stall,keep,loopback,chip_select,disable,status,it_fifo,it_done,it_mask";
 
   -- Run the scenario name
   procedure run_test
@@ -103,6 +104,9 @@ package body tb_SPI_tests_pkg is
     elsif string_eq(name, "loopback")
     then
       test_loopback    (clk, sbi_if, tb_req, tb_rsp, pads);
+    elsif string_eq(name, "chip_select")
+    then
+      test_chip_select (clk, sbi_if, tb_req, tb_rsp, pads);
     elsif string_eq(name, "disable")
     then
       test_disable     (clk, sbi_if, tb_req, tb_rsp, pads);

@@ -20,7 +20,9 @@
 -- 2025-11-22  1.0      mrosiere Use sbi instead pbi
 -- 2026-12-07  1.1      mrosiere DEPTH_CMD / DEPTH_TX / DEPTH_RX : positive,
 --                               default 1 (no more depth 0)
--- 2027-01-01  2.0      mrosiere Interruption : isr, imr and it_o (GIC_core)
+-- 2027-01-01  2.0      mrosiere Interruption : isr, imr and it_o (GIC_core) ;
+--                               4 chip selects : cs_b_o and cs_b_oe_o on 4
+--                               bits, field cs of cfg
 -------------------------------------------------------------------------------
 
 library IEEE;
@@ -63,8 +65,8 @@ entity sbi_SPI is
     -- SPI Interface
     sclk_o           : out std_logic;
     sclk_oe_o        : out std_logic;
-    cs_b_o           : out std_logic;
-    cs_b_oe_o        : out std_logic;
+    cs_b_o           : out std_logic_vector(4-1 downto 0); -- One CS# per slave, selected by cfg.cs
+    cs_b_oe_o        : out std_logic_vector(4-1 downto 0);
     --                     Input/Ouput
     --                     0 - MOSI
     --                     1 - MISO
@@ -108,6 +110,8 @@ architecture rtl of sbi_SPI is
   signal   cmd_size               : std_logic_vector(2-1 downto 0);
   signal   cmd_nb_bytes           : std_logic_vector(6-1 downto 0);
   signal   dump_init              : std_logic := '0';
+  signal   spi_cs_b               : std_logic;
+  signal   spi_cs_b_oe            : std_logic;
   signal   spi_busy               : std_logic;
   signal   busy                   : std_logic;
   signal   busy_r                 : std_logic;
@@ -206,13 +210,21 @@ begin  -- architecture rtl
      ,cfg_loopback_i        => sw2hw.cfg.loopback(0)
      ,sclk_o                => sclk_o   
      ,sclk_oe_o             => sclk_oe_o
-     ,cs_b_o                => cs_b_o   
-     ,cs_b_oe_o             => cs_b_oe_o
+     ,cs_b_o                => spi_cs_b
+     ,cs_b_oe_o             => spi_cs_b_oe
      ,io_i                  => io_i
      ,io_o                  => io_o
      ,io_oe_o               => io_oe_o
      ,busy_o                => spi_busy
     );
+
+  -- Chip selects : the one selected by cfg.cs follows spi_master, the others
+  -- stay high. cfg.cs changes while CS# is high (status.busy = 0) : no glitch.
+  gen_cs_b : for i in cs_b_o'range generate
+    cs_b_o(i) <= spi_cs_b when unsigned(sw2hw.cfg.cs) = i else '1';
+  end generate gen_cs_b;
+
+  cs_b_oe_o                 <= (others => spi_cs_b_oe);
 
   -- Status register (read only)
   hw2sw.status.we           <= '0';

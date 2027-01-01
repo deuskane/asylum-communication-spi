@@ -40,8 +40,8 @@ component sbi_SPI is
     -- SPI Interface
     sclk_o           : out std_logic;
     sclk_oe_o        : out std_logic;
-    cs_b_o           : out std_logic;
-    cs_b_oe_o        : out std_logic;
+    cs_b_o           : out std_logic_vector(4-1 downto 0); -- One CS# per slave, selected by cfg.cs
+    cs_b_oe_o        : out std_logic_vector(4-1 downto 0);
     --                     Input/Ouput
     --                     0 - MOSI
     --                     1 - MISO

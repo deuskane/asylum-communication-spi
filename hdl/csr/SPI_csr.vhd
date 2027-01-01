@@ -133,7 +133,7 @@ architecture rtl of SPI_registers is
   -- Register    : cfg
   -- Description : SPI Configuration Register
   -- Address     : 0x4
-  -- Width       : 4
+  -- Width       : 6
   -- Sw Access   : rw
   -- Hw Access   : ro
   -- Hw Type     : reg
@@ -142,6 +142,7 @@ architecture rtl of SPI_registers is
   constant INIT_cfg_cpol       : std_logic_vector(0 downto 0) := "0";
   constant INIT_cfg_cpha       : std_logic_vector(0 downto 0) := "0";
   constant INIT_cfg_loopback   : std_logic_vector(0 downto 0) := "0";
+  constant INIT_cfg_cs         : std_logic_vector(1 downto 0) := "00";
   signal   cfg_wcs             : std_logic;
   signal   cfg_wbusy           : std_logic;
   signal   cfg_rcs             : std_logic;
@@ -498,34 +499,35 @@ begin  -- architecture rtl
   -- Register    : cfg
   -- Description : SPI Configuration Register
   -- Address     : 0x4
-  -- Width       : 4
+  -- Width       : 6
   -- Sw Access   : rw
   -- Hw Access   : ro
   -- Hw Type     : reg
   --==================================
   gen_cfg: if (true) generate
-    constant INIT_cfg     : std_logic_vector(3 downto 0) := INIT_cfg_loopback & INIT_cfg_cpha & INIT_cfg_cpol & INIT_cfg_spi_enable;
+    constant INIT_cfg     : std_logic_vector(5 downto 0) := INIT_cfg_cs & INIT_cfg_loopback & INIT_cfg_cpha & INIT_cfg_cpol & INIT_cfg_spi_enable;
     signal   cfg_re       : std_logic;
     signal   cfg_we       : std_logic;
-    signal   cfg_wdata_sw : std_logic_vector(3 downto 0);
-    signal   cfg_rdata_sw : std_logic_vector(3 downto 0);
-    signal   cfg_rdata_hw : std_logic_vector(3 downto 0);
+    signal   cfg_wdata_sw : std_logic_vector(5 downto 0);
+    signal   cfg_rdata_sw : std_logic_vector(5 downto 0);
+    signal   cfg_rdata_hw : std_logic_vector(5 downto 0);
   begin
     cfg_rcs <= '1' when sig_raddr = SPI_CFG else
                '0';
     cfg_re    <= sig_rcs and sig_re and cfg_rcs;
-    cfg_rdata <= "0000" & cfg_rdata_sw(3 downto 3) & cfg_rdata_sw(2 downto 2) & cfg_rdata_sw(1 downto 1) & cfg_rdata_sw(0 downto 0);
+    cfg_rdata <= "00" & cfg_rdata_sw(5 downto 4) & cfg_rdata_sw(3 downto 3) & cfg_rdata_sw(2 downto 2) & cfg_rdata_sw(1 downto 1) & cfg_rdata_sw(0 downto 0);
     cfg_wcs <= '1' when sig_waddr = SPI_CFG else
                '0';
     cfg_we                 <= sig_wcs and sig_we and cfg_wcs;
-    cfg_wdata_sw           <= sig_wdata(3 downto 3) & sig_wdata(2 downto 2) & sig_wdata(1 downto 1) & sig_wdata(0 downto 0);
+    cfg_wdata_sw           <= sig_wdata(5 downto 4) & sig_wdata(3 downto 3) & sig_wdata(2 downto 2) & sig_wdata(1 downto 1) & sig_wdata(0 downto 0);
     sw2hw_o.cfg.spi_enable <= cfg_rdata_hw(0 downto 0);
     sw2hw_o.cfg.cpol       <= cfg_rdata_hw(1 downto 1);
     sw2hw_o.cfg.cpha       <= cfg_rdata_hw(2 downto 2);
     sw2hw_o.cfg.loopback   <= cfg_rdata_hw(3 downto 3);
+    sw2hw_o.cfg.cs         <= cfg_rdata_hw(5 downto 4);
     ins_cfg : csr_reg
       generic map
-        (WIDTH => 4
+        (WIDTH => 6
         ,INIT  => INIT_cfg
         ,MODEL => "rw"
         )
@@ -558,6 +560,7 @@ begin  -- architecture rtl
     sw2hw_o.cfg.cpol       <= INIT_cfg_cpol;
     sw2hw_o.cfg.cpha       <= INIT_cfg_cpha;
     sw2hw_o.cfg.loopback   <= INIT_cfg_loopback;
+    sw2hw_o.cfg.cs         <= INIT_cfg_cs;
   end generate gen_cfg_b;
 
   --==================================

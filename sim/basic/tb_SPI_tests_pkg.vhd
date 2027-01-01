@@ -16,6 +16,7 @@
 -- 2026-11-20  1.0      mrosiere Created (split of tb_SPI)
 -- 2026-12-07  1.1      mrosiere FIFO depths depth_cmd / depth_tx / depth_rx
 --                               given to the scenarios single and status
+-- 2027-01-01  1.2      mrosiere burst
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -39,7 +40,7 @@ use     work.tb_SPI_cmd_pkg.all;
 package tb_SPI_tests_pkg is
 
   -- Names of the scenarios (valid items of TESTS_LIST)
-  constant C_TESTS : string := "reset_values,single,dual,quad,stop,cs_high,keep,loopback,disable,status";
+  constant C_TESTS : string := "reset_values,single,dual,quad,stop,cs_high,burst,keep,loopback,disable,status";
 
   -- Run the scenario name
   procedure run_test
@@ -88,6 +89,9 @@ package body tb_SPI_tests_pkg is
     elsif string_eq(name, "cs_high")
     then
       test_cs_high     (clk, sbi_if, tb_req, tb_rsp, pads);
+    elsif string_eq(name, "burst")
+    then
+      test_burst       (depth_cmd, depth_tx, depth_rx, clk, sbi_if, tb_req, tb_rsp, pads);
     elsif string_eq(name, "keep")
     then
       test_keep        (clk, sbi_if, tb_req, tb_rsp, pads);

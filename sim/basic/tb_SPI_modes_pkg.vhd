@@ -19,6 +19,11 @@
 --              * cs_high : 2 transactions back to back, CS# high time
 --                          >= CS_HIGH_MIN_CYCLES ; each TX byte written
 --                          before its command
+--              * burst   : SCLK does not stop between the bytes of a
+--                          transaction, in a command and up to the next KEEP
+--                          command, when the FIFOs follow ; prescaler 0 and
+--                          1 in each mode ; single, and dual, quad and octal
+--                          if the FIFOs hold the 8 bytes
 -------------------------------------------------------------------------------
 -- Copyright (c) 2026
 -------------------------------------------------------------------------------
@@ -29,6 +34,7 @@
 --                               ahead of the RX reads ; cs_high : byte,
 --                               command, byte, command (was 2 bytes then 2
 --                               commands : blocks at DEPTH_TX = 1)
+-- 2027-01-01  1.2      mrosiere burst
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -95,6 +101,19 @@ package tb_SPI_modes_pkg is
     ;signal   tb_req   : inout tb_req_t
     ;signal   tb_rsp   : in    tb_rsp_t
     ;signal   pads     : in    pads_t
+    );
+
+  -- Transactions of 8 bytes (CONFIG then KEEP), TX only and RX only : SCLK
+  -- does not stop, in the 4 modes
+  procedure test_burst
+    (constant depth_cmd : in    positive
+    ;constant depth_tx  : in    positive
+    ;constant depth_rx  : in    positive
+    ;signal   clk       : in    std_logic
+    ;signal   sbi_if    : inout t_sbi_if
+    ;signal   tb_req    : inout tb_req_t
+    ;signal   tb_rsp    : in    tb_rsp_t
+    ;signal   pads      : in    pads_t
     );
 
 end package tb_SPI_modes_pkg;
@@ -319,6 +338,110 @@ package body tb_SPI_modes_pkg is
       wait_end_of_transaction(v_nb_trans, "Mode " & to_string(mode) & " back to back transactions (2nd)", tb_rsp, pads);
       check_value(tb_rsp.cs_high_last >= C_CS_HIGH_MIN*C_CLK_PERIOD, ERROR, "Mode " & to_string(mode) & " : CS# high " & to_string(tb_rsp.cs_high_last / C_CLK_PERIOD) & " clk cycles >= CS_HIGH_MIN_CYCLES", C_TB_SCOPE);
       check_value(tb_rsp.slave_mosi(0), pattern(mode, 1), ERROR, "Mode " & to_string(mode) & " : MOSI byte of the 2nd transaction", C_TB_SCOPE);
+    end loop;
+  end procedure;
+
+  -- One transaction of C_BURST_NB bytes in one direction, SCLK never stopped :
+  -- CONFIG 4 bytes, then KEEP 1 byte and KEEP 3 bytes (one KEEP of 4 bytes if
+  -- the command FIFO holds only one command)
+  constant C_BURST_NB : natural := 8;
+
+  procedure burst
+    (constant size      : in    std_logic_vector(7 downto 0)
+    ;constant lanes     : in    natural
+    ;constant tx        : in    boolean
+    ;constant depth_cmd : in    positive
+    ;constant depth_tx  : in    positive
+    ;constant ratio     : in    natural
+    ;constant seed      : in    natural
+    ;variable nb_trans  : inout natural
+    ;constant msg       : in    string
+    ;signal   clk       : in    std_logic
+    ;signal   sbi_if    : inout t_sbi_if
+    ;signal   tb_req    : inout tb_req_t
+    ;signal   tb_rsp    : in    tb_rsp_t
+    ;signal   pads      : in    pads_t
+    ) is
+    constant C_AHEAD : natural := minimum(depth_tx, C_BURST_NB);  -- TX bytes written before the commands
+  begin
+    slave_setup(lanes, not tx, seed, tb_req);
+
+    if tx
+    then
+      for i in 0 to C_AHEAD-1 loop
+        write_reg(SPI_DATA, pattern(seed, i), msg & " : TX byte " & to_string(i), clk, sbi_if);
+      end loop;
+    end if;
+
+    write_reg(SPI_CMD, cmd(size, tx, not tx, false, 4), msg & " : CONFIG command 4 bytes, not last", clk, sbi_if);
+    if depth_cmd > 1
+    then
+      write_reg(SPI_CMD, SPI_CMD_CFG_KEEP_RAW, msg & " : KEEP command 1 byte, not last", clk, sbi_if);
+      write_reg(SPI_CMD, SPI_CMD_CFG_KEEP_RAW or SPI_CMD_LAST_ENABLE_RAW or "00000010", msg & " : KEEP command 3 bytes, last", clk, sbi_if);
+    else
+      write_reg(SPI_CMD, SPI_CMD_CFG_KEEP_RAW or SPI_CMD_LAST_ENABLE_RAW or "00000011", msg & " : KEEP command 4 bytes, last", clk, sbi_if);
+    end if;
+
+    if tx
+    then
+      for i in C_AHEAD to C_BURST_NB-1 loop
+        write_reg(SPI_DATA, pattern(seed, i), msg & " : TX byte " & to_string(i), clk, sbi_if);
+      end loop;
+    else
+      for i in 0 to C_BURST_NB-1 loop
+        check_reg(SPI_DATA, pattern(seed+100, i), msg & " : RX byte " & to_string(i), clk, sbi_if);
+      end loop;
+    end if;
+
+    wait_end_of_transaction(nb_trans, msg, tb_rsp, pads);
+    check_value(tb_rsp.slave_nb_bytes, C_BURST_NB, ERROR, msg & " : number of bytes seen by the slave", C_TB_SCOPE);
+    if tx
+    then
+      check_mosi(C_BURST_NB, seed, 0, msg, tb_rsp);
+    end if;
+    check_value(tb_rsp.slave_per_max, 2*(ratio+1)*C_CLK_PERIOD, ERROR, msg & " : longest SCLK period, SCLK does not stop", C_TB_SCOPE);
+  end procedure;
+
+  procedure test_burst
+    (constant depth_cmd : in    positive
+    ;constant depth_tx  : in    positive
+    ;constant depth_rx  : in    positive
+    ;signal   clk       : in    std_logic
+    ;signal   sbi_if    : inout t_sbi_if
+    ;signal   tb_req    : inout tb_req_t
+    ;signal   tb_rsp    : in    tb_rsp_t
+    ;signal   pads      : in    pads_t
+    ) is
+    type     size_array_t is array (0 to 3) of std_logic_vector(7 downto 0);
+    constant C_SIZE     : size_array_t := (SPI_CMD_SIZE_SINGLE_RAW, SPI_CMD_SIZE_DUAL_RAW, SPI_CMD_SIZE_QUAD_RAW, SPI_CMD_SIZE_OCTAL_RAW);
+    variable v_nb_trans : natural := tb_rsp.slave_nb_trans;
+    variable v_size_max : natural := 3;
+
+    impure function msg (mode, ratio, size : natural; dir : string) return string is
+    begin
+      return "Mode " & to_string(mode) & " prescaler " & to_string(ratio) & " " & to_string(2**size) & " lane(s) " & dir & " burst";
+    end function;
+  begin
+    -- The BFM is slower than a byte on several lanes : the FIFOs must hold
+    -- the transaction
+    if depth_tx < C_BURST_NB or depth_rx < C_BURST_NB
+    then
+      v_size_max := 0;
+    end if;
+
+    for mode in 0 to 3 loop
+      for ratio in 0 to 1 loop
+        configure(to_unsigned(mode / 2, 1)(0), to_unsigned(mode mod 2, 1)(0), ratio, '0', clk, sbi_if, tb_req, pads);
+        for size in 0 to v_size_max loop
+          burst(C_SIZE(size), 2**size, true, depth_cmd, depth_tx, ratio, mode+size, v_nb_trans, msg(mode, ratio, size, "TX"), clk, sbi_if, tb_req, tb_rsp, pads);
+          -- Octal RX, CPHA = 1, prescaler 0 : a byte lasts 2 clk cycles, less
+          -- than the late sampling (RX_LATE_SAMPLE) : SCLK stops
+          if not (size = 3 and mode mod 2 = 1 and ratio = 0)
+          then
+            burst(C_SIZE(size), 2**size, false, depth_cmd, depth_tx, ratio, mode+size, v_nb_trans, msg(mode, ratio, size, "RX"), clk, sbi_if, tb_req, tb_rsp, pads);
+          end if;
+        end loop;
+      end loop;
     end loop;
   end procedure;
 

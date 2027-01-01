@@ -8,6 +8,7 @@ lint_ghdl_synth_rx_late_sample  : Synthesis check of sbi_SPI_wrapper, late RX sa
 lint_ghdl_synth_sim_basic       : Synthesis check of sbi_SPI_wrapper, generics of sim_basic
 lint_ghdl_synth_sim_models      : Synthesis check of sbi_SPI_wrapper, generics of the model testbenches
 sim_at25df161                   : Simulation of sbi_SPI with the at25df161 flash model - Read, Fast Read
+sim_basic_burst                 : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM) - SCLK does not stop between the bytes of a transaction (CONFIG then KEEP), single, dual, quad and octal, TX and RX, in the 4 modes
 sim_basic_cs_high               : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM) - back to back transactions, CS# high time, in the 4 modes
 sim_basic_disable               : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM) - abort by spi_enable = 0, commands dropped while disabled
 sim_basic_dual                  : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM) - dual TX and RX in the 4 modes
@@ -21,6 +22,7 @@ sim_basic_status                : Simulation of sbi_SPI with the SPI slave model
 sim_basic_stop                  : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM) - commands without last then STOP in the 4 modes
 sim_cy15b104qs                  : Simulation of sbi_SPI with the cy15b104qs flash model - Read, Fast Read
 sim_cy15v104qs                  : Simulation of sbi_SPI with the cy15v104qs flash model - Read, Fast Read
+sim_depth1_burst                : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM), FIFO depths 1 - SCLK does not stop between the bytes of a transaction (CONFIG then KEEP), single, TX and RX, in the 4 modes
 sim_depth1_cs_high              : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM), FIFO depths 1 - back to back transactions, each TX byte written before its command, CS# high time, in the 4 modes
 sim_depth1_disable              : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM), FIFO depths 1 - abort by spi_enable = 0, commands dropped while disabled
 sim_depth1_keep                 : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM), FIFO depths 1 - KEEP command mode

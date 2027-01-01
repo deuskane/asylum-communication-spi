@@ -30,7 +30,8 @@
 --                               (were 4 / 8 / 8 in the DUT instance)
 -- 2027-01-01  2.3      mrosiere Slave model : longest SCLK period of the
 --                               transaction (scenario burst) ; cs_b_o and
---                               cs_b_oe_o on 4 bits
+--                               cs_b_oe_o on 4 bits, slave on CS# slave_cs,
+--                               p_cs_others
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -161,7 +162,7 @@ begin
     cs_b_bus(k) <= to_x01(cs_b_o(k)) when cs_b_oe_o(k) = '1' else '1';
   end generate gen_cs_b;
 
-  cs_b   <= cs_b_bus(0);
+  cs_b   <= cs_b_bus(tb_req.slave_cs);
 
   gen_io : for k in io_bus'range generate
     io_bus(k) <= io_o(k) when io_oe_o(k) = '1' else 'Z';  -- master
@@ -195,6 +196,18 @@ begin
       alert(ERROR, "CS# high during " & to_string((now - v_t_rise) / C_CLK_PERIOD) & " clk cycles between 2 transactions, less than CS_HIGH_MIN_CYCLES", C_SCOPE);
     end if;
   end process p_cs_high;
+
+  -----------------------------------------------------------------------------
+  -- The other CS# never go low
+  -----------------------------------------------------------------------------
+  p_cs_others : process (cs_b_bus)
+  begin
+    for k in cs_b_bus'range loop
+      if k /= tb_req.slave_cs and cs_b_bus(k) = '0' then
+        alert(ERROR, "CS# " & to_string(k) & " low, the slave is on CS# " & to_string(tb_req.slave_cs), C_SCOPE);
+      end if;
+    end loop;
+  end process p_cs_others;
 
   -----------------------------------------------------------------------------
   -- SPI slave model

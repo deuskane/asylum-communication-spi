@@ -5,14 +5,15 @@
 -- File       : tb_SPI_cmd_pkg.vhd
 -- Author     : mrosiere
 -------------------------------------------------------------------------------
--- Description: Scenarios keep, loopback and status of tb_SPI, each one from
---              reset :
---              * keep     : KEEP command mode (6-bit nb_bytes), a KEEP
---                           command with last is not a STOP
---              * loopback : MISO = MOSI inside spi_master
---              * status   : FIFO flags and busy, master waiting for a TX
---                           byte (DEPTH_TX < 4), master stalled by a full
---                           RX FIFO
+-- Description: Scenarios keep, loopback, chip_select and status of tb_SPI,
+--              each one from reset :
+--              * keep        : KEEP command mode (6-bit nb_bytes), a KEEP
+--                              command with last is not a STOP
+--              * loopback    : MISO = MOSI inside spi_master
+--              * chip_select : one slave per CS#, each one with its SPI mode
+--              * status      : FIFO flags and busy, master waiting for a TX
+--                              byte (DEPTH_TX < 4), master stalled by a full
+--                              RX FIFO
 -------------------------------------------------------------------------------
 -- Copyright (c) 2026
 -------------------------------------------------------------------------------
@@ -25,10 +26,12 @@
 --                               depth_rx (TX FIFO full after depth_tx bytes,
 --                               master waiting for a TX byte, RX FIFO full
 --                               after depth_rx + 2 bytes)
+-- 2027-01-01  1.3      mrosiere chip_select
 -------------------------------------------------------------------------------
 
 library ieee;
 use     ieee.std_logic_1164.all;
+use     ieee.numeric_std.all;
 
 library uvvm_util;
 context uvvm_util.uvvm_util_context;
@@ -56,6 +59,17 @@ package tb_SPI_cmd_pkg is
 
   -- Loopback : the RX bytes are the TX bytes (MISO = MOSI inside spi_master)
   procedure test_loopback
+    (signal   clk      : in    std_logic
+    ;signal   sbi_if   : inout t_sbi_if
+    ;signal   tb_req   : inout tb_req_t
+    ;signal   tb_rsp   : in    tb_rsp_t
+    ;signal   pads     : in    pads_t
+    );
+
+  -- cfg.cs : one transaction on each CS#, each slave with its own SPI mode.
+  -- One write to cfg, without spi_enable = 0, changes cs and the mode. Then an
+  -- abort on CS# 3. p_cs_others (tb_SPI) checks the other CS# all the time
+  procedure test_chip_select
     (signal   clk      : in    std_logic
     ;signal   sbi_if   : inout t_sbi_if
     ;signal   tb_req   : inout tb_req_t
@@ -129,6 +143,58 @@ package body tb_SPI_cmd_pkg is
       check_reg(SPI_DATA, pattern(1, i), "Loopback RX byte " & to_string(i), clk, sbi_if);
     end loop;
     wait_end_of_transaction(v_nb_trans, "Loopback", tb_rsp, pads);
+  end procedure;
+
+  procedure test_chip_select
+    (signal   clk      : in    std_logic
+    ;signal   sbi_if   : inout t_sbi_if
+    ;signal   tb_req   : inout tb_req_t
+    ;signal   tb_rsp   : in    tb_rsp_t
+    ;signal   pads     : in    pads_t
+    ) is
+    variable v_nb_trans : natural := tb_rsp.slave_nb_trans;
+    variable v_num      : std_logic_vector(1 downto 0);  -- CS#, and SPI mode of its slave
+    variable v_cfg      : std_logic_vector(7 downto 0);
+    variable v_cs_b     : std_logic_vector(3 downto 0);
+  begin
+    configure('0', '0', 1, '0', clk, sbi_if, tb_req, pads);
+    for cs in 0 to 3 loop
+      v_num      := std_logic_vector(to_unsigned(cs, 2));
+      v_cfg      := "00" & v_num & '0' & v_num(0) & v_num(1) & '1';
+      v_cs_b     := "1111";
+      v_cs_b(cs) := '0';
+      tb_req.slave_cs   <= cs;
+      tb_req.slave_cpol <= v_num(1);
+      tb_req.slave_cpha <= v_num(0);
+      write_reg(SPI_CFG, v_cfg, "Select CS# " & to_string(cs) & ", SPI mode " & to_string(cs), clk, sbi_if);
+      check_reg(SPI_CFG, v_cfg, "Read back cfg", clk, sbi_if);
+      check_value(pads.cs_b_o, "1111", ERROR, "CS# " & to_string(cs) & " selected : no CS# low", C_TB_SCOPE);
+
+      -- Full duplex, 2 commands of 1 byte : CS# stays low between them
+      slave_setup(1, true, cs, tb_req);
+      write_reg(SPI_CMD , cmd(SPI_CMD_SIZE_SINGLE_RAW, true, true, false, 1), "CONFIG command TX/RX 1 byte, not last", clk, sbi_if);
+      write_reg(SPI_DATA, pattern(cs    , 0), "TX byte 0", clk, sbi_if);
+      check_reg(SPI_DATA, pattern(cs+100, 0), "RX byte 0", clk, sbi_if);
+      check_value(pads.cs_b_o, v_cs_b, ERROR, "Transaction open : only CS# " & to_string(cs) & " low", C_TB_SCOPE);
+      write_reg(SPI_CMD , SPI_CMD_CFG_KEEP_RAW or SPI_CMD_LAST_ENABLE_RAW, "KEEP command 1 byte, last", clk, sbi_if);
+      write_reg(SPI_DATA, pattern(cs    , 1), "TX byte 1", clk, sbi_if);
+      check_reg(SPI_DATA, pattern(cs+100, 1), "RX byte 1", clk, sbi_if);
+      wait_end_of_transaction(v_nb_trans, "CS# " & to_string(cs), tb_rsp, pads);
+      check_value(tb_rsp.slave_nb_bytes, 2, ERROR, "CS# " & to_string(cs) & " : 2 bytes in the transaction", C_TB_SCOPE);
+      check_mosi(2, cs, 0, "CS# " & to_string(cs), tb_rsp);
+      check_value(pads.cs_b_o, "1111", ERROR, "End of the transaction : no CS# low", C_TB_SCOPE);
+      poll_status(x"40", x"00", "Not busy : cfg can change", clk, sbi_if);
+    end loop;
+
+    -- Abort : spi_enable = 0, the other fields of cfg do not change
+    write_reg(SPI_CMD , cmd(SPI_CMD_SIZE_SINGLE_RAW, true, false, false, 1), "Command TX 1 byte, not last", clk, sbi_if);
+    write_reg(SPI_DATA, pattern(5, 0), "TX byte 0", clk, sbi_if);
+    cycles(100, clk);
+    check_value(pads.cs_b_o, "0111", ERROR, "Transaction open : only CS# 3 low", C_TB_SCOPE);
+    write_reg(SPI_CFG, v_cfg(7 downto 1) & '0', "Disable SPI : abort", clk, sbi_if);
+    wait_end_of_transaction(v_nb_trans, "Abort on CS# 3", tb_rsp, pads);
+    check_value(pads.cs_b_o , "1111", ERROR, "Abort : no CS# low"     , C_TB_SCOPE);
+    check_value(pads.cs_b_oe, "1111", ERROR, "Abort : 4 CS pads enabled", C_TB_SCOPE);
   end procedure;
 
   procedure test_status

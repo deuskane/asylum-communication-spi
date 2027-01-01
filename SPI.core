@@ -38,7 +38,10 @@ CAPI=2:
 # 2027-01-01  4.0.0    mrosiere Interruption : registers isr (0x0) and imr (0x1),
 #                               output it_o (issue #25). The other registers
 #                               move by 2, SPI_ADDR_WIDTH = 3 ; scenarios
-#                               it_fifo, it_done and it_mask
+#                               it_fifo, it_done and it_mask.
+#                               4 chip selects : cs_b_o and cs_b_oe_o on 4
+#                               bits, field cs of cfg (issue #24) ; scenario
+#                               chip_select
 #-----------------------------------------------------------------------------
 
 name        : asylum:communication:SPI:4.0.0
@@ -410,6 +413,16 @@ targets:
       - SLAVE_TV_NS=0
 
   #---------------------------------------
+  sim_basic_chip_select:
+  #---------------------------------------
+    << : *sim_basic
+    description     : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM) - one slave per CS#, each one with its SPI mode, the other CS# stay high
+    parameters      :
+      - TESTS_LIST=chip_select
+      - RX_LATE_SAMPLE=false
+      - SLAVE_TV_NS=0
+
+  #---------------------------------------
   sim_basic_disable:
   #---------------------------------------
     << : *sim_basic
@@ -465,7 +478,7 @@ targets:
     << : *sim_basic
     description     : Simulation of sbi_SPI with the SPI slave model of the bench (UVVM) - RX_LATE_SAMPLE and a slave output valid time longer than half a SCLK period, every scenario
     parameters      :
-      - TESTS_LIST=reset_values,single,dual,quad,stop,cs_high,burst,stall,keep,loopback,disable,status,it_fifo,it_done,it_mask
+      - TESTS_LIST=reset_values,single,dual,quad,stop,cs_high,burst,stall,keep,loopback,chip_select,disable,status,it_fifo,it_done,it_mask
       - RX_LATE_SAMPLE=true
       - SLAVE_TV_NS=25
 

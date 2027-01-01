@@ -16,7 +16,7 @@
 -- Date        Version  Author   Description
 -- 2026-11-20  1.0      mrosiere Created (helpers of the tb_SPI sequencer)
 -- 2027-01-01  1.1      mrosiere tb_rsp_t : slave_per_max ; pads_t : it, cs_b_o and
---                               cs_b_oe on 4 bits
+--                               cs_b_oe on 4 bits ; tb_req_t : slave_cs
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -63,6 +63,7 @@ package tb_SPI_bfm_pkg is
 
   -- Configuration of the slave model, set by the sequencer
   type tb_req_t is record
+    slave_cs       : natural range 0 to 3;        -- CS# of the slave
     slave_cpol     : std_logic;
     slave_cpha     : std_logic;
     slave_lanes    : natural;                     -- 1 : single, 2 : dual, 4 : quad, 8 : octal
@@ -71,6 +72,7 @@ package tb_SPI_bfm_pkg is
   end record;
 
   constant C_TB_REQ_INIT   : tb_req_t := (
+    slave_cs       => 0,
     slave_cpol     => '0',
     slave_cpha     => '0',
     slave_lanes    => 1,
@@ -151,7 +153,7 @@ package tb_SPI_bfm_pkg is
     );
 
   -- Configure CPOL/CPHA, prescaler and loopback (master reset during the
-  -- change) and the CPOL/CPHA of the slave model
+  -- change) and the CPOL/CPHA of the slave model ; CS# 0
   procedure configure
     (constant cpol     : in    std_logic
     ;constant cpha     : in    std_logic
@@ -307,6 +309,7 @@ package body tb_SPI_bfm_pkg is
     variable v_cfg : std_logic_vector(7 downto 0);
   begin
     write_reg(SPI_CFG      , x"00", "Disable SPI (spi_master reset)", clk, sbi_if);
+    tb_req.slave_cs   <= 0;
     tb_req.slave_cpol <= cpol;
     tb_req.slave_cpha <= cpha;
     write_reg(SPI_PRESCALER, std_logic_vector(to_unsigned(ratio, 8)), "Set prescaler " & to_string(ratio), clk, sbi_if);

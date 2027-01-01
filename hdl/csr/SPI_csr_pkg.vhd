@@ -164,7 +164,7 @@ package SPI_csr_pkg is
   -- Register    : cfg
   -- Description : SPI Configuration Register
   -- Address     : 0x4
-  -- Width       : 4
+  -- Width       : 6
   -- Sw Access   : rw
   -- Hw Access   : ro
   -- Hw Type     : reg
@@ -178,6 +178,7 @@ package SPI_csr_pkg is
     cpol       : std_logic_vector(0 downto 0); -- Clock Polarity
     cpha       : std_logic_vector(0 downto 0); -- Clock Phase
     loopback   : std_logic_vector(0 downto 0); -- 0 : MISO is connected to SPI MISO, 1 MISO is connected to MOSI
+    cs         : std_logic_vector(1 downto 0); -- Chip Select : number (0 to 3) of the CS# used by the transactions, the other CS# stay high. Change it only when busy of status is 0
   end record SPI_cfg_sw2hw_t;
 
   --==================================

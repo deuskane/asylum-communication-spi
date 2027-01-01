@@ -17,7 +17,7 @@
 -- Revisions  :
 -- Date        Version  Author   Description
 -- 2026-11-20  1.0      mrosiere Created (split of tb_SPI)
--- 2027-01-01  1.1      mrosiere reset_values : isr, imr and it_o
+-- 2027-01-01  1.1      mrosiere reset_values : isr, imr and it_o ; cs_b_o on 4 bits
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -70,12 +70,12 @@ package body tb_SPI_reset_pkg is
     check_reg(SPI_CFG      , x"00"          , "Reset value cfg"                                    , clk, sbi_if);
     check_reg(SPI_STATUS   , x"15"          , "Reset value status (tx_empty, rx_empty, cmd_empty)", clk, sbi_if);
     check_reg(SPI_PRESCALER, C_PRESCALER_RST, "Reset value prescaler (PRESCALER_RATIO)"           , clk, sbi_if);
-    check_value(pads.cs_b_oe, '1'  , ERROR, "spi_enable=0 : CS pad enabled (master in reset)"  , C_TB_SCOPE);
-    check_value(pads.cs_b_o , '1'  , ERROR, "spi_enable=0 : CS driven inactive (high)"         , C_TB_SCOPE);
-    check_value(pads.sclk_oe, '1'  , ERROR, "spi_enable=0 : SCLK pad enabled (master in reset)", C_TB_SCOPE);
-    check_value(pads.sclk_o , '0'  , ERROR, "spi_enable=0 : SCLK driven to CPOL (0)"           , C_TB_SCOPE);
-    check_value(pads.io_oe  , x"00", ERROR, "spi_enable=0 : IO pads disabled"                  , C_TB_SCOPE);
-    check_value(pads.it     , '0'  , ERROR, "No interrupt after the reset"                     , C_TB_SCOPE);
+    check_value(pads.cs_b_oe, "1111", ERROR, "spi_enable=0 : 4 CS pads enabled (master in reset)", C_TB_SCOPE);
+    check_value(pads.cs_b_o , "1111", ERROR, "spi_enable=0 : 4 CS driven inactive (high)"        , C_TB_SCOPE);
+    check_value(pads.sclk_oe, '1'   , ERROR, "spi_enable=0 : SCLK pad enabled (master in reset)" , C_TB_SCOPE);
+    check_value(pads.sclk_o , '0'   , ERROR, "spi_enable=0 : SCLK driven to CPOL (0)"            , C_TB_SCOPE);
+    check_value(pads.io_oe  , x"00" , ERROR, "spi_enable=0 : IO pads disabled"                   , C_TB_SCOPE);
+    check_value(pads.it     , '0'   , ERROR, "No interrupt after the reset"                      , C_TB_SCOPE);
   end procedure;
 
   procedure test_disable
@@ -98,8 +98,8 @@ package body tb_SPI_reset_pkg is
     write_reg(SPI_CFG, "00000" & "11" & '0', "Disable SPI (CPOL=1, CPHA=1)", clk, sbi_if);
     wait_end_of_transaction(v_nb_trans, "Abort by spi_enable = 0", tb_rsp, pads);
     check_value(tb_rsp.slave_nb_bytes, 1, ERROR, "Abort by spi_enable = 0 : 1 byte transfered", C_TB_SCOPE);
-    check_value(pads.cs_b_oe, '1', ERROR, "spi_enable = 0 : CS pad enabled"         , C_TB_SCOPE);
-    check_value(pads.cs_b_o , '1', ERROR, "spi_enable = 0 : CS driven inactive (high)", C_TB_SCOPE);
+    check_value(pads.cs_b_oe, "1111", ERROR, "spi_enable = 0 : 4 CS pads enabled"        , C_TB_SCOPE);
+    check_value(pads.cs_b_o , "1111", ERROR, "spi_enable = 0 : 4 CS driven inactive (high)", C_TB_SCOPE);
     check_value(pads.sclk_oe, '1', ERROR, "spi_enable = 0 : SCLK pad enabled"       , C_TB_SCOPE);
     check_value(pads.sclk_o , '1', ERROR, "spi_enable = 0 : SCLK driven to CPOL (1)", C_TB_SCOPE);
     -- Commands and TX bytes written while disabled are dropped (no blocking write)

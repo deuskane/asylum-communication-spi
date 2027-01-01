@@ -27,6 +27,7 @@
 --                               tb_SPI_models_<group>_pkg, helpers in
 --                               tb_SPI_models_bfm_pkg, reset pulse before
 --                               each scenario
+-- 2027-01-01  1.3      mrosiere cs_b_o and cs_b_oe_o on 4 bits : flash on CS# 0
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -75,8 +76,8 @@ architecture sim of tb is
 
   signal sclk_o            : std_logic;
   signal sclk_oe_o         : std_logic;
-  signal cs_b_o            : std_logic;
-  signal cs_b_oe_o         : std_logic;
+  signal cs_b_o            : std_logic_vector(4-1 downto 0);
+  signal cs_b_oe_o         : std_logic_vector(4-1 downto 0);
   signal io_o              : std_logic_vector(8-1 downto 0);
   signal io_i              : std_logic_vector(8-1 downto 0);
   signal io_oe_o           : std_logic_vector(8-1 downto 0);
@@ -137,9 +138,9 @@ begin
   IOBUF_CS_B : iobuf
     port map
      (buf_io     => CS_B
-     ,d_i        => cs_b_o
+     ,d_i        => cs_b_o   (0)
      ,d_o        => open
-     ,oe_i       => cs_b_oe_o
+     ,oe_i       => cs_b_oe_o(0)
      ,ie_i       => '0'
   );
 

@@ -68,7 +68,10 @@ filesets:
     file_type    : vhdlSource
     logical_name : asylum
     depend       :
-      - ">=asylum:utils:generators:2.8.0"
+      # regtool : priority "hw" of isr
+      - ">=asylum:utils:generators:2.12.0"
+      # GIC_core : isr_set_o
+      - ">=asylum:system:GIC:3.0.0"
       - asylum:utils:pkg
 
   #---------------------------------------

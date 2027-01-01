@@ -61,9 +61,41 @@ architecture rtl of SPI_registers is
   signal   sig_busy : std_logic;
 
   --==================================
+  -- Register    : isr
+  -- Description : Interruption Status Register. Each source sets its bit, masked or not (imr only masks it_o), until software writes 1 to it. The bit of a level source still active stays at 1
+  -- Address     : 0x0
+  -- Width       : 5
+  -- Sw Access   : rw1c
+  -- Hw Access   : rw
+  -- Hw Type     : reg
+  --==================================
+  constant INIT_isr_value : std_logic_vector(4 downto 0) := "00000";
+  signal   isr_wcs        : std_logic;
+  signal   isr_wbusy      : std_logic;
+  signal   isr_rcs        : std_logic;
+  signal   isr_rbusy      : std_logic;
+  signal   isr_rdata      : std_logic_vector(SPI_DATA_WIDTH-1 downto 0);
+
+  --==================================
+  -- Register    : imr
+  -- Description : Interruption Mask Register
+  -- Address     : 0x1
+  -- Width       : 5
+  -- Sw Access   : rw
+  -- Hw Access   : ro
+  -- Hw Type     : reg
+  --==================================
+  constant INIT_imr_enable : std_logic_vector(4 downto 0) := "00000";
+  signal   imr_wcs         : std_logic;
+  signal   imr_wbusy       : std_logic;
+  signal   imr_rcs         : std_logic;
+  signal   imr_rbusy       : std_logic;
+  signal   imr_rdata       : std_logic_vector(SPI_DATA_WIDTH-1 downto 0);
+
+  --==================================
   -- Register    : data
   -- Description : Write : data to tansmit, Read : data to receive
-  -- Address     : 0x0
+  -- Address     : 0x2
   -- Width       : 8
   -- Sw Access   : rw
   -- Hw Access   : rw
@@ -79,7 +111,7 @@ architecture rtl of SPI_registers is
   --==================================
   -- Register    : cmd
   -- Description : Command FIFO
-  -- Address     : 0x1
+  -- Address     : 0x3
   -- Width       : 8
   -- Sw Access   : wo
   -- Hw Access   : ro
@@ -100,7 +132,7 @@ architecture rtl of SPI_registers is
   --==================================
   -- Register    : cfg
   -- Description : SPI Configuration Register
-  -- Address     : 0x2
+  -- Address     : 0x4
   -- Width       : 4
   -- Sw Access   : rw
   -- Hw Access   : ro
@@ -119,7 +151,7 @@ architecture rtl of SPI_registers is
   --==================================
   -- Register    : prescaler
   -- Description : SPI Clock Prescaler. SCLK Frequency is CLK / 2*(prescaler+1)
-  -- Address     : 0x3
+  -- Address     : 0x5
   -- Width       : 8
   -- Sw Access   : rw
   -- Hw Access   : ro
@@ -135,7 +167,7 @@ architecture rtl of SPI_registers is
   --==================================
   -- Register    : status
   -- Description : SPI Status Register (read only, writes are ignored). data and cmd are blocking FIFO registers : check tx_full / cmd_full before a write and rx_empty before a read to never stall the bus
-  -- Address     : 0x1
+  -- Address     : 0x3
   -- Width       : 7
   -- Sw Access   : ro
   -- Hw Access   : rw
@@ -194,9 +226,132 @@ begin  -- architecture rtl
               '0';
 
   --==================================
+  -- Register    : isr
+  -- Description : Interruption Status Register. Each source sets its bit, masked or not (imr only masks it_o), until software writes 1 to it. The bit of a level source still active stays at 1
+  -- Address     : 0x0
+  -- Width       : 5
+  -- Sw Access   : rw1c
+  -- Hw Access   : rw
+  -- Hw Type     : reg
+  --==================================
+  gen_isr: if (true) generate
+    constant INIT_isr     : std_logic_vector(4 downto 0) := INIT_isr_value;
+    signal   isr_re       : std_logic;
+    signal   isr_we       : std_logic;
+    signal   isr_wdata_sw : std_logic_vector(4 downto 0);
+    signal   isr_wdata_hw : std_logic_vector(4 downto 0);
+    signal   isr_rdata_sw : std_logic_vector(4 downto 0);
+    signal   isr_rdata_hw : std_logic_vector(4 downto 0);
+  begin
+    isr_rcs <= '1' when sig_raddr = SPI_ISR else
+               '0';
+    isr_re    <= sig_rcs and sig_re and isr_rcs;
+    isr_rdata <= "000" & isr_rdata_sw(4 downto 0);
+    isr_wcs <= '1' when sig_waddr = SPI_ISR else
+               '0';
+    isr_we            <= sig_wcs and sig_we and isr_wcs;
+    isr_wdata_sw      <= sig_wdata(4 downto 0);
+    isr_wdata_hw      <= hw2sw_i.isr.value;
+    sw2hw_o.isr.value <= isr_rdata_hw(4 downto 0);
+    ins_isr : csr_reg
+      generic map
+        (WIDTH    => 5
+        ,INIT     => INIT_isr
+        ,MODEL    => "rw1c"
+        ,PRIORITY => "hw"
+        )
+      port map
+        (clk_i      => clk_i
+        ,arst_b_i   => arst_b_i
+        ,sw_wd_i    => isr_wdata_sw
+        ,sw_rd_o    => isr_rdata_sw
+        ,sw_we_i    => isr_we
+        ,sw_re_i    => isr_re
+        ,sw_rbusy_o => isr_rbusy
+        ,sw_wbusy_o => isr_wbusy
+        ,hw_wd_i    => isr_wdata_hw
+        ,hw_rd_o    => isr_rdata_hw
+        ,hw_we_i    => hw2sw_i.isr.we
+        ,hw_sw_re_o => sw2hw_o.isr.re
+        ,hw_sw_we_o => sw2hw_o.isr.we
+        );
+  end generate gen_isr;
+
+  gen_isr_b: if not (true) generate
+    isr_rcs           <= '0';
+    isr_rbusy         <= '0';
+    isr_rdata         <= (others => '0');
+    isr_wcs           <= '0';
+    isr_wbusy         <= '0';
+    sw2hw_o.isr.re    <= '0';
+    sw2hw_o.isr.we    <= '0';
+    sw2hw_o.isr.value <= INIT_isr_value;
+  end generate gen_isr_b;
+
+  --==================================
+  -- Register    : imr
+  -- Description : Interruption Mask Register
+  -- Address     : 0x1
+  -- Width       : 5
+  -- Sw Access   : rw
+  -- Hw Access   : ro
+  -- Hw Type     : reg
+  --==================================
+  gen_imr: if (true) generate
+    constant INIT_imr     : std_logic_vector(4 downto 0) := INIT_imr_enable;
+    signal   imr_re       : std_logic;
+    signal   imr_we       : std_logic;
+    signal   imr_wdata_sw : std_logic_vector(4 downto 0);
+    signal   imr_rdata_sw : std_logic_vector(4 downto 0);
+    signal   imr_rdata_hw : std_logic_vector(4 downto 0);
+  begin
+    imr_rcs <= '1' when sig_raddr = SPI_IMR else
+               '0';
+    imr_re    <= sig_rcs and sig_re and imr_rcs;
+    imr_rdata <= "000" & imr_rdata_sw(4 downto 0);
+    imr_wcs <= '1' when sig_waddr = SPI_IMR else
+               '0';
+    imr_we             <= sig_wcs and sig_we and imr_wcs;
+    imr_wdata_sw       <= sig_wdata(4 downto 0);
+    sw2hw_o.imr.enable <= imr_rdata_hw(4 downto 0);
+    ins_imr : csr_reg
+      generic map
+        (WIDTH => 5
+        ,INIT  => INIT_imr
+        ,MODEL => "rw"
+        )
+      port map
+        (clk_i      => clk_i
+        ,arst_b_i   => arst_b_i
+        ,sw_wd_i    => imr_wdata_sw
+        ,sw_rd_o    => imr_rdata_sw
+        ,sw_we_i    => imr_we
+        ,sw_re_i    => imr_re
+        ,sw_rbusy_o => imr_rbusy
+        ,sw_wbusy_o => imr_wbusy
+        ,hw_wd_i    => (others => '0')
+        ,hw_rd_o    => imr_rdata_hw
+        ,hw_we_i    => '0'
+        ,hw_sw_re_o => sw2hw_o.imr.re
+        ,hw_sw_we_o => sw2hw_o.imr.we
+        );
+  end generate gen_imr;
+
+  gen_imr_b: if not (true) generate
+    imr_rcs            <= '0';
+    imr_rbusy          <= '0';
+    imr_rdata          <= (others => '0');
+    imr_wcs            <= '0';
+    imr_wbusy          <= '0';
+    sw2hw_o.imr.re     <= '0';
+    sw2hw_o.imr.we     <= '0';
+    sw2hw_o.imr.enable <= INIT_imr_enable;
+  end generate gen_imr_b;
+
+  --==================================
   -- Register    : data
   -- Description : Write : data to tansmit, Read : data to receive
-  -- Address     : 0x0
+  -- Address     : 0x2
   -- Width       : 8
   -- Sw Access   : rw
   -- Hw Access   : rw
@@ -268,7 +423,7 @@ begin  -- architecture rtl
   --==================================
   -- Register    : cmd
   -- Description : Command FIFO
-  -- Address     : 0x1
+  -- Address     : 0x3
   -- Width       : 8
   -- Sw Access   : wo
   -- Hw Access   : ro
@@ -342,7 +497,7 @@ begin  -- architecture rtl
   --==================================
   -- Register    : cfg
   -- Description : SPI Configuration Register
-  -- Address     : 0x2
+  -- Address     : 0x4
   -- Width       : 4
   -- Sw Access   : rw
   -- Hw Access   : ro
@@ -408,7 +563,7 @@ begin  -- architecture rtl
   --==================================
   -- Register    : prescaler
   -- Description : SPI Clock Prescaler. SCLK Frequency is CLK / 2*(prescaler+1)
-  -- Address     : 0x3
+  -- Address     : 0x5
   -- Width       : 8
   -- Sw Access   : rw
   -- Hw Access   : ro
@@ -468,7 +623,7 @@ begin  -- architecture rtl
   --==================================
   -- Register    : status
   -- Description : SPI Status Register (read only, writes are ignored). data and cmd are blocking FIFO registers : check tx_full / cmd_full before a write and rx_empty before a read to never stall the bus
-  -- Address     : 0x1
+  -- Address     : 0x3
   -- Width       : 7
   -- Sw Access   : ro
   -- Hw Access   : rw
@@ -535,19 +690,25 @@ begin  -- architecture rtl
   end generate gen_status_b;
 
   -- Busy and read data (unmapped address : no busy, read 0)
-  sig_wbusy <= data_wbusy when data_wcs = '1' else
+  sig_wbusy <= isr_wbusy when isr_wcs = '1' else
+               imr_wbusy when imr_wcs = '1' else
+               data_wbusy when data_wcs = '1' else
                cmd_wbusy when cmd_wcs = '1' else
                cfg_wbusy when cfg_wcs = '1' else
                prescaler_wbusy when prescaler_wcs = '1' else
                status_wbusy when status_wcs = '1' else
                '0';
-  sig_rbusy <= data_rbusy when data_rcs = '1' else
+  sig_rbusy <= isr_rbusy when isr_rcs = '1' else
+               imr_rbusy when imr_rcs = '1' else
+               data_rbusy when data_rcs = '1' else
                cmd_rbusy when cmd_rcs = '1' else
                cfg_rbusy when cfg_rcs = '1' else
                prescaler_rbusy when prescaler_rcs = '1' else
                status_rbusy when status_rcs = '1' else
                '0';
-  sig_rdata <= data_rdata when data_rcs = '1' else
+  sig_rdata <= isr_rdata when isr_rcs = '1' else
+               imr_rdata when imr_rcs = '1' else
+               data_rdata when data_rcs = '1' else
                cmd_rdata when cmd_rcs = '1' else
                cfg_rdata when cfg_rcs = '1' else
                prescaler_rdata when prescaler_rcs = '1' else

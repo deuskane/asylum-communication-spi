@@ -49,7 +49,10 @@ component sbi_SPI is
     --                     3 - Hold (active low)
     io_o             : out std_logic_vector(8-1 downto 0);
     io_i             : in  std_logic_vector(8-1 downto 0);
-    io_oe_o          : out std_logic_vector(8-1 downto 0)
+    io_oe_o          : out std_logic_vector(8-1 downto 0);
+
+    -- Interruption
+    it_o             : out std_logic
     );
 
 end component sbi_SPI;

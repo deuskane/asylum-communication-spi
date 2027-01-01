@@ -6,7 +6,7 @@
 -- Author     : Mathieu Rosiere
 -- Company    : 
 -- Created    : 2017-03-30
--- Last update: 2026-01-17
+-- Last update: 2027-01-01
 -- Platform   : 
 -- Standard   : VHDL'87
 -------------------------------------------------------------------------------
@@ -20,6 +20,7 @@
 -- 2025-11-22  1.0      mrosiere Use sbi instead pbi
 -- 2026-12-07  1.1      mrosiere DEPTH_CMD / DEPTH_TX / DEPTH_RX : positive,
 --                               default 1 (no more depth 0)
+-- 2027-01-01  2.0      mrosiere Interruption : isr, imr and it_o (GIC_core)
 -------------------------------------------------------------------------------
 
 library IEEE;
@@ -32,6 +33,7 @@ library asylum;
 use     asylum.sbi_pkg.all;
 use     asylum.spi_pkg.all;
 use     asylum.SPI_csr_pkg.all;
+use     asylum.GIC_pkg.all;
 
 entity sbi_SPI is
   generic(
@@ -70,7 +72,10 @@ entity sbi_SPI is
     --                     3 - Hold (active low)
     io_o             : out std_logic_vector(8-1 downto 0);
     io_i             : in  std_logic_vector(8-1 downto 0);
-    io_oe_o          : out std_logic_vector(8-1 downto 0)
+    io_oe_o          : out std_logic_vector(8-1 downto 0);
+
+    -- Interruption
+    it_o             : out std_logic
     );
 
 end entity sbi_SPI;
@@ -104,6 +109,9 @@ architecture rtl of sbi_SPI is
   signal   cmd_nb_bytes           : std_logic_vector(6-1 downto 0);
   signal   dump_init              : std_logic := '0';
   signal   spi_busy               : std_logic;
+  signal   busy                   : std_logic;
+  signal   busy_r                 : std_logic;
+  signal   it                     : std_logic_vector(5-1 downto 0); -- Interrupt sources, same bits as isr
 
   -- Save command
   alias    spi_master_arst_b      : std_logic        is sw2hw.cfg.spi_enable(0);
@@ -214,7 +222,46 @@ begin  -- architecture rtl
   hw2sw.status.rx_full  (0) <= sw2hw.data.hw2sw_full;
   hw2sw.status.cmd_empty(0) <= sw2hw.cmd.sw2hw_empty;
   hw2sw.status.cmd_full (0) <= sw2hw.cmd.sw2hw_full;
-  hw2sw.status.busy     (0) <= spi_busy or sw2hw.cmd.valid; -- transaction in progress or command pending
+  hw2sw.status.busy     (0) <= busy;
+
+  busy                      <= spi_busy or sw2hw.cmd.valid; -- transaction in progress or command pending
+
+  -----------------------------------------------------------------------------
+  -- Interruptions
+  -----------------------------------------------------------------------------
+  -- Sources : levels [0] TX FIFO empty, [1] TX FIFO full,
+  --                  [2] RX FIFO not empty, [3] RX FIFO full,
+  --           event  [4] end of the transaction (busy goes from 1 to 0)
+  -- The isr bit of an active source is set every cycle, and stays set until
+  -- software writes 1 to it. A source active in the cycle of the clear wins
+  -- (priority "hw").
+  process(clk_i,arst_b_i)
+  begin
+    if arst_b_i = '0'
+    then
+      busy_r <= '0';
+    elsif rising_edge(clk_i)
+    then
+      busy_r <= busy;
+    end if;
+  end process;
+
+  it <= (busy_r and not busy)        &
+        (    sw2hw.data.hw2sw_full ) &
+        (not sw2hw.data.hw2sw_empty) &
+        (    sw2hw.data.sw2hw_full ) &
+        (    sw2hw.data.sw2hw_empty);
+
+  hw2sw.isr.we <= '1';
+
+  ins_GIC_core : GIC_core
+    port map(
+      itm_o     => it_o
+     ,its_i     => it
+     ,isr_i     => sw2hw.isr.value
+     ,isr_set_o => hw2sw.isr.value
+     ,imr_i     => sw2hw.imr.enable
+     );
 
 -- synthesis translate_off
   process (clk_i) is

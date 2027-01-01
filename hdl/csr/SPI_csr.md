@@ -3,18 +3,34 @@ CSR for SPI
 
 | Address | Registers |
 |---------|-----------|
-|0x0|data|
-|0x1|cmd, status|
-|0x2|cfg|
-|0x3|prescaler|
+|0x0|isr|
+|0x1|imr|
+|0x2|data|
+|0x3|cmd, status|
+|0x4|cfg|
+|0x5|prescaler|
 
-## 0x0 data
+## 0x0 isr
+Interruption Status Register. Each source sets its bit, masked or not (imr only masks it_o), until software writes 1 to it. The bit of a level source still active stays at 1
+
+Priority: hardware (the hardware only sets bits; a bit set in the cycle of a software clear stays set)
+
+### [4:0] value
+0: interrupt is inactive, 1: interrupt is active. Sources : [0] TX FIFO empty, [1] TX FIFO full, [2] RX FIFO not empty, [3] RX FIFO full (levels), [4] end of the transaction : busy of status goes from 1 to 0 (event)
+
+## 0x1 imr
+Interruption Mask Register
+
+### [4:0] enable
+0: interrupt is disable, 1: interrupt is enable. Same bit mapping as isr
+
+## 0x2 data
 Write : data to tansmit, Read : data to receive
 
 ### [7:0] value
 Data TX or Data RX
 
-## 0x1 cmd
+## 0x3 cmd
 Command FIFO
 
 ### [1:0] nb_bytes
@@ -35,7 +51,7 @@ Last Transfert - 0 : not last cs keep active after transfer, 1 : last packet to 
 ### [7:7] cfg
 Configuration - 0 : configure enable_tx/enable_rx and size, 1 : replace enable_tx/enable_rx and size by nb_bytes[5:2]
 
-## 0x2 cfg
+## 0x4 cfg
 SPI Configuration Register
 
 ### [0:0] spi_enable
@@ -50,13 +66,13 @@ Clock Phase
 ### [3:3] loopback
 0 : MISO is connected to SPI MISO, 1 MISO is connected to MOSI
 
-## 0x3 prescaler
+## 0x5 prescaler
 SPI Clock Prescaler. SCLK Frequency is CLK / 2*(prescaler+1)
 
 ### [7:0] ratio
 Baud Tick Counter Max
 
-## 0x1 status
+## 0x3 status
 SPI Status Register (read only, writes are ignored). data and cmd are blocking FIFO registers : check tx_full / cmd_full before a write and rx_empty before a read to never stall the bus
 
 ### [0:0] tx_empty

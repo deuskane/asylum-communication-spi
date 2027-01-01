@@ -131,7 +131,7 @@ architecture rtl of spi_master is
     signal bit_shift          : std_logic;
     signal cnt_bit_r          : unsigned (3 downto 0);
     signal cnt_bit_r_next     : unsigned (3 downto 0);
-    signal cnt_byte_r         : unsigned (cmd_nb_bytes_i'range);
+    signal cnt_byte_r         : unsigned (cmd_nb_bytes_i'range); -- Bytes of the command after this one
     
     signal data_tx_r          : std_logic_vector(8-1 downto 0);
     signal data_rx_r          : std_logic_vector(8-1 downto 0);
@@ -142,17 +142,17 @@ architecture rtl of spi_master is
     signal cmd_tlast_r        : std_logic;
     signal cmd_enable_rx_r    : std_logic;
     signal cmd_enable_tx_r    : std_logic;
-    signal cmd_nb_bytes_r     : unsigned (cmd_nb_bytes_i'range);
     signal cmd_size_r         : std_logic_vector(cmd_size_i'range);
     signal cnt_bit_off        : unsigned (3 downto 0);
 
     -- Burst : the next byte follows without stopping SCLK
+    signal bit_last_r         : std_logic; -- Last bits of the byte to sample
     signal byte_end           : std_logic; -- Last edge of the byte in TRANSFER
     signal byte_last          : std_logic; -- Last byte of the command
     signal next_cmd_ok        : std_logic; -- Another byte in the command, or a KEEP command follows
     signal next_tx_ok         : std_logic; -- Byte to send ready    (if needed)
     signal next_rx_ok         : std_logic; -- Received byte can go  (if needed)
-    signal burst              : std_logic; -- Next byte starts on the last edge of this one
+    signal burst_ok           : std_logic; -- Next byte can start on the last edge of this one
     signal data_tx            : std_logic_vector(8-1 downto 0);
     signal data_rx_next       : std_logic_vector(8-1 downto 0);
     signal rx_push_r          : std_logic; -- Burst : the received byte has still to go in rx_tdata_r
@@ -229,11 +229,10 @@ begin
   -- MOSI           X   bit 1   X   bit 0   X   bit 7   X   bit 6   X
   -- byte_end                               ^ bit 7 of the next byte is driven
 
-  byte_end         <= '1' when (cfg_cpha_i = '0' and bit_shift  = '1' and cnt_bit_r      = 8) or
-                               (cfg_cpha_i = '1' and bit_sample = '1' and cnt_bit_r_next = 8) else
-                      '0';
+  byte_end         <= (not cfg_cpha_i and bit_shift  and cnt_bit_r(3)) or -- 8 bits sampled
+                      (    cfg_cpha_i and bit_sample and bit_last_r  );
 
-  byte_last        <= '1' when cnt_byte_r = cmd_nb_bytes_r else
+  byte_last        <= '1' when cnt_byte_r = 0 else
                       '0';
 
   -- Only a KEEP command can follow: same lanes and same directions
@@ -242,10 +241,11 @@ begin
   -- rx_tdata_r must be free for this byte before the next one fills data_rx_r
   next_rx_ok       <= not cmd_enable_rx_r or (not rx_push_r and (not rx_tvalid_r or rx_tready_i));
 
-  burst            <= byte_end and next_cmd_ok and next_tx_ok and next_rx_ok;
+  burst_ok         <= next_cmd_ok and next_tx_ok and next_rx_ok;
 
-  -- Bits driven on the next shift edge
-  data_tx          <= tx_tdata_i when burst = '1' else
+  -- Bits driven on the shift edge : if CPHA = 0, the last shift edge of a byte
+  -- drives the first bits of the next one (not used if SCLK stops)
+  data_tx          <= tx_tdata_i when cnt_bit_r(3) = '1' else
                       data_tx_r;
 
   -- RX register with the sampled bits
@@ -275,6 +275,7 @@ begin
       rx_late_r   <= '0';
       rx_capture_r<= '0';
       rx_push_r   <= '0';
+      bit_last_r  <= '0';
       data_rx_r   <= (others => '0');
       rx_tdata_r  <= (others => '0');
       cs_high_cnt_r <= CS_HIGH_MIN_CYCLES;
@@ -293,6 +294,11 @@ begin
       sclk_oe_r   <= '1'; -- Active pad
       cmd_tready_r<= '0'; -- tready is always reset because tready is set to 1 when tvalid is 1
       tx_tready_r <= '0'; -- tready is always reset because tready is set to 1 when tvalid is 1
+
+      -- Registered for the timing : used if CPHA = 1, where cnt_bit_r is stable
+      -- for 2 clk_i cycles at least before each sample edge
+      bit_last_r  <= '1' when cnt_bit_r_next = 8 else
+                     '0';
 
       -- CS# high guard (tSHSL) : count the clk_i cycles with CS# high
       if (cs_b_r = '1' and cs_high_cnt_r /= 0)
@@ -323,7 +329,7 @@ begin
             cmd_tlast_r         <= cmd_tlast_i        ;
             cmd_enable_rx_r     <= cmd_enable_rx_i    ;
             cmd_enable_tx_r     <= cmd_enable_tx_i    ;
-            cmd_nb_bytes_r      <= unsigned(cmd_nb_bytes_i);
+            cnt_byte_r          <= unsigned(cmd_nb_bytes_i);
             cmd_size_r          <= cmd_size_i;
 
             if (cmd_tlast_i     = '1' and
@@ -461,32 +467,34 @@ begin
           end if;
 
           -- End of the byte
-          if (burst = '1')
+          if (byte_end = '1')
           then
-            -- Next byte at once. If CPHA = 0, its first bits are driven on
-            -- this edge, else on the next one.
-            cnt_bit_r   <= (others => '0');
-            tx_tready_r <= cmd_enable_tx_r;
-            rx_push_r   <= cmd_enable_rx_r;
+            cnt_bit_r <= (others => '0');
 
+            -- If CPHA = 1, the next byte is driven from the next shift edge
             if cfg_cpha_i = '1'
             then
-              data_tx_r <= data_tx;
+              data_tx_r <= tx_tdata_i;
             end if;
 
-            if byte_last = '0'
+            if (burst_ok = '1')
             then
-              cnt_byte_r     <= cnt_byte_r+1;
+              -- Burst : next byte at once
+              tx_tready_r <= cmd_enable_tx_r;
+              rx_push_r   <= cmd_enable_rx_r;
+
+              if byte_last = '0'
+              then
+                cnt_byte_r   <= cnt_byte_r-1;
+              else
+                -- KEEP command
+                cmd_tready_r <= '1';
+                cmd_tlast_r  <= cmd_tlast_i;
+                cnt_byte_r   <= unsigned(cmd_nb_bytes_i);
+              end if;
             else
-              -- KEEP command
-              cnt_byte_r     <= (others => '0');
-              cmd_tready_r   <= '1';
-              cmd_tlast_r    <= cmd_tlast_i;
-              cmd_nb_bytes_r <= unsigned(cmd_nb_bytes_i);
+              state_r <= POSTAMBLE;
             end if;
-          elsif (byte_end = '1')
-          then
-            state_r <= POSTAMBLE;
           end if;
 
         -----------------------------------------------------------------------
@@ -509,8 +517,6 @@ begin
             -- Last BYTE ?
             if (byte_last = '1')
             then
-              cnt_byte_r   <= (others => '0');
-
               -- After byte disable cs or not
               if (cmd_tlast_r = '1')
               then
@@ -523,7 +529,7 @@ begin
 
             else
               -- Not Last Byte, continue transfert
-              cnt_byte_r  <= cnt_byte_r+1;
+              cnt_byte_r  <= cnt_byte_r-1;
               state_r     <= START;
             end if;
           end if;     
